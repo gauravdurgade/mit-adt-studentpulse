@@ -6,8 +6,10 @@ import { matchOpportunityToStudent } from '../../utils/competencyEngine';
 
 function TnpOpportunities() {
   const {
-    schools,
+    filterSchools,
     students,
+    registeredStudents,
+    allStudentProfiles,
     tnpSummary,
     tnpOpportunities,
     competencyConfig,
@@ -18,13 +20,13 @@ function TnpOpportunities() {
   const [selectedStudentId, setSelectedStudentId] = useState('kabir-desai');
 
   const selectedSnapshot = useMemo(() => {
-    const targetName =
-      students.find((s) => s.id === selectedStudentId)?.studentInfo.name || '';
+    const targetId =
+      allStudentProfiles.find((s) => s.id === selectedStudentId)?.id || '';
     return (
-      tnpSummary.snapshots.find((s) => s.studentInfo.name === targetName) ||
+      tnpSummary.snapshots.find((s) => s.studentId === targetId) ||
       tnpSummary.snapshots[0]
     );
-  }, [students, selectedStudentId, tnpSummary.snapshots]);
+  }, [allStudentProfiles, selectedStudentId, tnpSummary.snapshots]);
 
   const filteredOpportunities = useMemo(() => {
     return tnpOpportunities.filter((opp) => {
@@ -45,7 +47,7 @@ function TnpOpportunities() {
 
       {/* Fictional Org Notice */}
       <div className="rounded-xl border border-amber-200 bg-amber-50/85 px-4 py-3 text-xs text-amber-950">
-        <strong>Fictional Demo Catalog:</strong> All organizations and internship/career pathways listed below are generic illustrative placeholders. No real recruiters, placement offers, or salary packages are represented.
+        <strong>Fictional Demo Catalog:</strong> All organizations and internship/career pathways listed below are generic illustrative placeholders. No real recruiters, placement offers, or salary packages are represented. When inspecting a registered student, matching uses only their recorded competency scores—no internship or offer outcomes are fabricated.
       </div>
 
       {/* Filters & Student Match Selector */}
@@ -55,7 +57,7 @@ function TnpOpportunities() {
             htmlFor="opp-student-select"
             className="block text-[11px] font-semibold uppercase tracking-wider text-mit-muted mb-1"
           >
-            Inspect Match for Demo Student
+            Inspect Match for Student
           </label>
           <select
             id="opp-student-select"
@@ -63,11 +65,22 @@ function TnpOpportunities() {
             onChange={(e) => setSelectedStudentId(e.target.value)}
             className="w-full rounded-xl border border-mit-border bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-mit-ink"
           >
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.studentInfo.name} ({s.studentInfo.schoolId})
-              </option>
-            ))}
+            {registeredStudents.length > 0 && (
+              <optgroup label="Registered Students (PostgreSQL)">
+                {registeredStudents.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.studentInfo.name} ({s.studentInfo.schoolId || 'Unassigned'}) — DB
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            <optgroup label="Illustrative Demo Cohorts">
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.studentInfo.name} ({s.studentInfo.schoolId})
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
 
@@ -104,8 +117,8 @@ function TnpOpportunities() {
             onChange={(e) => setSchoolFilter(e.target.value)}
             className="w-full rounded-xl border border-mit-border bg-white px-3 py-2 text-xs sm:text-sm font-medium text-mit-ink"
           >
-            <option value="ALL">All Four Schools</option>
-            {schools.map((s) => (
+            <option value="ALL">All Configured Schools</option>
+            {filterSchools.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.code})
               </option>
@@ -189,7 +202,9 @@ function TnpOpportunities() {
                             )}
                           </div>
                           <div className="mt-1 mit-tabular text-mit-slate">
-                            {chk.currentScore} / Req {chk.requiredScore}
+                            {chk.currentScore !== null
+                              ? `${chk.currentScore} / Req ${chk.requiredScore}`
+                              : `Not Assessed / Req ${chk.requiredScore}`}
                           </div>
                         </div>
                       ))}
@@ -205,16 +220,23 @@ function TnpOpportunities() {
                     </div>
                     <div className="text-mit-slate">
                       Readiness Threshold: <strong>{opp.minReadinessScore}%</strong> (Current:{' '}
-                      <strong>{selectedSnapshot.readiness.score}%</strong>)
+                      <strong>
+                        {selectedSnapshot.isAssessed
+                          ? `${selectedSnapshot.readiness.score}%`
+                          : 'Pending Assessment'}
+                      </strong>
+                      )
                     </div>
                     <div className="pt-1 font-medium text-mit-purple-800">
-                      {match.missingDimensions.length > 0
-                        ? `Suggested prep: ${match.missingDimensions
-                            .map((m) => `${m.shortName} (+${m.gap} pts needed)`)
-                            .join(', ')}`
-                        : match.isSchoolEligible
-                          ? 'All required competency benchmarks met for this illustrative opportunity.'
-                          : 'Aligned primarily with another School; interdisciplinary track.'}
+                      {!selectedSnapshot.isAssessed
+                        ? 'Complete initial competency assessment to evaluate fit.'
+                        : match.missingDimensions.length > 0
+                          ? `Suggested prep: ${match.missingDimensions
+                              .map((m) => `${m.shortName} (+${m.gap} pts needed)`)
+                              .join(', ')}`
+                          : match.isSchoolEligible
+                            ? 'All required competency benchmarks met for this illustrative opportunity.'
+                            : 'Aligned primarily with another School; interdisciplinary track.'}
                     </div>
                   </div>
                 </div>

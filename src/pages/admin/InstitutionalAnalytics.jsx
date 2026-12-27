@@ -29,11 +29,11 @@ function InstitutionalAnalytics() {
       s.studentInfo.enrollmentNo,
       s.studentInfo.schoolName,
       s.semesterCode,
-      s.overallScore,
+      s.overallScore ?? 'Pending',
       s.overallLevel.shortLabel,
-      s.readiness.score,
-      s.sgpa,
-      s.cgpa,
+      s.readiness.score ?? 'Pending',
+      s.sgpa ?? 'Pending',
+      s.cgpa ?? 'Pending',
     ]);
     const csv = [header, ...rows]
       .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))

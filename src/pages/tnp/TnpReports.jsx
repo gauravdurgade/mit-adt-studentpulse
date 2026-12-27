@@ -13,13 +13,20 @@ const REPORT_TABS = [
 ];
 
 function TnpReports() {
-  const { schools, tnpSemesterNumber, tnpSummary } = useEcosystem();
+  const { filterSchools, tnpSemesterNumber, tnpSummary } = useEcosystem();
   const [activeTab, setActiveTab] = useState('school');
   const [schoolFilter, setSchoolFilter] = useState('ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
 
-  const filteredSnapshots = tnpSummary.snapshots.filter(
-    (s) => schoolFilter === 'ALL' || s.studentInfo.schoolId === schoolFilter
-  );
+  const filteredSnapshots = tnpSummary.snapshots.filter((s) => {
+    const matchesSchool =
+      schoolFilter === 'ALL' || s.studentInfo.schoolId === schoolFilter;
+    const matchesSource =
+      sourceFilter === 'ALL' ||
+      (sourceFilter === 'REGISTERED' && s.isNewRegistration) ||
+      (sourceFilter === 'DEMO' && !s.isNewRegistration);
+    return matchesSchool && matchesSource;
+  });
 
   const filteredSchools = tnpSummary.schoolSummaries.filter(
     (s) => schoolFilter === 'ALL' || s.id === schoolFilter
@@ -30,7 +37,7 @@ function TnpReports() {
     let rows = [];
 
     if (activeTab === 'school') {
-      header = ['School Code', 'School Name', 'Demo Records', 'Avg Competency', 'Avg Readiness %'];
+      header = ['School Code', 'School Name', 'Records', 'Avg Competency', 'Avg Readiness %'];
       rows = filteredSchools.map((s) => [
         s.code,
         s.name,
@@ -49,9 +56,11 @@ function TnpReports() {
       ]);
     } else {
       header = [
-        'Student (Demo)',
+        'Student',
+        'Record Source',
+        'Registration / Demo ID',
         'School',
-        'Semester',
+        'Recorded Semester',
         'Overall Score',
         'Readiness % (Illustrative)',
         'Tier',
@@ -59,10 +68,12 @@ function TnpReports() {
       ];
       rows = filteredSnapshots.map((s) => [
         s.studentInfo.name,
+        s.isNewRegistration ? 'Registered (PostgreSQL)' : 'Illustrative Demo',
+        s.studentInfo.enrollmentNo,
         s.studentInfo.schoolName,
         s.semesterCode,
-        s.overallScore,
-        s.readiness.score,
+        s.overallScore ?? 'Pending',
+        s.readiness.score ?? 'Pending',
         s.readiness.tierLabel,
         s.pathwayUpdate,
       ]);
@@ -111,14 +122,27 @@ function TnpReports() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {(activeTab === 'readiness' || activeTab === 'pathways') && (
+              <select
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value)}
+                aria-label="Filter report by Record Source"
+                className="rounded-xl border border-mit-border bg-white px-3 py-1.5 text-xs font-medium text-mit-ink"
+              >
+                <option value="ALL">All Sources</option>
+                <option value="REGISTERED">Registered (PostgreSQL)</option>
+                <option value="DEMO">Illustrative Demo</option>
+              </select>
+            )}
+
             <select
               value={schoolFilter}
               onChange={(e) => setSchoolFilter(e.target.value)}
               aria-label="Filter report by School"
               className="rounded-xl border border-mit-border bg-white px-3 py-1.5 text-xs font-medium text-mit-ink"
             >
-              <option value="ALL">All Four Schools</option>
-              {schools.map((s) => (
+              <option value="ALL">All Configured Schools</option>
+              {filterSchools.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({s.code})
                 </option>
@@ -131,7 +155,7 @@ function TnpReports() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-mit-border bg-white hover:bg-slate-50 text-mit-ink text-xs font-semibold px-3 py-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Export CSV (Demo)
+              Export CSV
             </button>
 
             <button
@@ -150,9 +174,11 @@ function TnpReports() {
       <section className="mit-card p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-mit-ink">
-            {REPORT_TABS.find((t) => t.id === activeTab)?.label} Report — Sem {ROMAN_SEM[tnpSemesterNumber]} (Illustrative)
+            {REPORT_TABS.find((t) => t.id === activeTab)?.label} Report — Sem {ROMAN_SEM[tnpSemesterNumber]}
           </h2>
-          <span className="text-xs text-mit-muted">All metrics are illustrative prototype data</span>
+          <span className="text-xs text-mit-muted">
+            Demo records and PostgreSQL registrations are labeled separately
+          </span>
         </div>
 
         <div className="overflow-x-auto">
@@ -161,7 +187,7 @@ function TnpReports() {
               <thead>
                 <tr className="border-b border-mit-border text-mit-muted">
                   <th className="py-2 pr-4 font-semibold">School</th>
-                  <th className="py-2 px-3 font-semibold">Demo Records</th>
+                  <th className="py-2 px-3 font-semibold">Records</th>
                   <th className="py-2 px-3 font-semibold">Avg Competency</th>
                   <th className="py-2 pl-3 font-semibold">Avg Readiness (Illustrative)</th>
                 </tr>
@@ -172,7 +198,7 @@ function TnpReports() {
                     <td className="py-2.5 pr-4 font-semibold text-mit-ink">{s.name}</td>
                     <td className="py-2.5 px-3 mit-tabular">{s.detailedRecordCount}</td>
                     <td className="py-2.5 px-3 mit-tabular">
-                      {s.avgScore !== null ? `${s.avgScore} / 100` : 'No Demo Record'}
+                      {s.avgScore !== null ? `${s.avgScore} / 100` : 'No Record'}
                     </td>
                     <td className="py-2.5 pl-3 mit-tabular">
                       {s.avgReadiness !== null ? `${s.avgReadiness}%` : '—'}
@@ -212,7 +238,7 @@ function TnpReports() {
             <table className="w-full text-left text-xs sm:text-sm border-collapse">
               <thead>
                 <tr className="border-b border-mit-border text-mit-muted">
-                  <th className="py-2 pr-4 font-semibold">Student (Demo)</th>
+                  <th className="py-2 pr-4 font-semibold">Student &amp; Source</th>
                   <th className="py-2 px-3 font-semibold">School</th>
                   <th className="py-2 px-3 font-semibold">Score / Readiness</th>
                   <th className="py-2 pl-3 font-semibold">
@@ -221,18 +247,44 @@ function TnpReports() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-mit-border">
-                {filteredSnapshots.map((s) => (
-                  <tr key={s.studentInfo.enrollmentNo}>
-                    <td className="py-2.5 pr-4 font-semibold text-mit-ink">{s.studentInfo.name}</td>
-                    <td className="py-2.5 px-3 text-mit-slate">{s.studentInfo.schoolName}</td>
-                    <td className="py-2.5 px-3 mit-tabular font-semibold">
-                      {s.overallScore}/100 · {s.readiness.score}%
-                    </td>
-                    <td className="py-2.5 pl-3 text-xs text-mit-slate">
-                      {activeTab === 'readiness' ? s.readiness.tierLabel : s.pathwayUpdate}
+                {filteredSnapshots.length > 0 ? (
+                  filteredSnapshots.map((s) => (
+                    <tr key={s.studentId || s.studentInfo.enrollmentNo}>
+                      <td className="py-2.5 pr-4">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-mit-ink">{s.studentInfo.name}</span>
+                          <span
+                            className={`text-[10px] font-semibold border rounded-full px-2 py-0.5 ${
+                              s.isNewRegistration
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {s.isNewRegistration ? 'Registered (DB)' : 'Demo'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-mono text-mit-muted">
+                          {s.studentInfo.enrollmentNo} · {s.semesterCode}
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 text-mit-slate">{s.studentInfo.schoolName}</td>
+                      <td className="py-2.5 px-3 mit-tabular font-semibold">
+                        {s.isAssessed
+                          ? `${s.overallScore}/100 · ${s.readiness.score}%`
+                          : 'Not Assessed'}
+                      </td>
+                      <td className="py-2.5 pl-3 text-xs text-mit-slate">
+                        {activeTab === 'readiness' ? s.readiness.tierLabel : s.pathwayUpdate}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={4} className="py-4 text-center text-xs text-mit-muted">
+                      No student records match the selected filters.
                     </td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           )}

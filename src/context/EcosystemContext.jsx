@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_COMPETENCY_CONFIG } from '../config/competencyConfig';
+import { REGISTRATION_SCHOOLS } from '../config/registrationConfig';
 import { ANALYTICS_SCHOOLS, CONFIRMED_SCHOOLS } from '../config/schoolsConfig';
 import { CASE_STUDY_STUDENTS } from '../data/caseStudies';
 import {
@@ -506,22 +507,36 @@ export function EcosystemProvider({ children }) {
     [students, dbStudentDetailsById]
   );
 
+  const allStudentProfiles = useMemo(
+    () => [...registeredStudents, ...studentsWithLiveDetails],
+    [registeredStudents, studentsWithLiveDetails]
+  );
+
+  const filterSchools = useMemo(() => {
+    const byId = new Map();
+    for (const s of effectiveSchools) byId.set(s.id, s);
+    for (const s of REGISTRATION_SCHOOLS) {
+      if (!byId.has(s.id)) byId.set(s.id, s);
+    }
+    return Array.from(byId.values());
+  }, [effectiveSchools]);
+
   const institutionalSummary = useMemo(
     () =>
       computeInstitutionalSummary(
-        studentsWithLiveDetails,
+        allStudentProfiles,
         effectiveSchools,
         adminSemesterNumber,
         competencyConfig,
         PATHWAY_CATALOG
       ),
-    [studentsWithLiveDetails, effectiveSchools, adminSemesterNumber, competencyConfig]
+    [allStudentProfiles, effectiveSchools, adminSemesterNumber, competencyConfig]
   );
 
   const tnpSummary = useMemo(
     () =>
       computeTnpSummary(
-        studentsWithLiveDetails,
+        allStudentProfiles,
         effectiveSchools,
         tnpSemesterNumber,
         competencyConfig,
@@ -529,12 +544,7 @@ export function EcosystemProvider({ children }) {
         TNP_TRAINING_PROGRAMS,
         tnpProgramEnrollments
       ),
-    [studentsWithLiveDetails, effectiveSchools, tnpSemesterNumber, competencyConfig, tnpProgramEnrollments]
-  );
-
-  const allStudentProfiles = useMemo(
-    () => [...registeredStudents, ...studentsWithLiveDetails],
-    [registeredStudents, studentsWithLiveDetails]
+    [allStudentProfiles, effectiveSchools, tnpSemesterNumber, competencyConfig, tnpProgramEnrollments]
   );
 
   const activeStudent = useMemo(
@@ -903,6 +913,7 @@ export function EcosystemProvider({ children }) {
 
   const value = {
     schools: effectiveSchools,
+    filterSchools,
     apiStudentDirectory,
     dataSourceStatus,
     competencyConfig,

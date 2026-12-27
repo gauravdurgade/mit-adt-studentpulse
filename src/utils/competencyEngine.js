@@ -578,27 +578,47 @@ export function computeInstitutionalSummary(
     .filter(Boolean);
 
   const count = snapshots.length;
+  const assessedSnapshots = snapshots.filter((s) => s.isAssessed);
+  const assessedCount = assessedSnapshots.length;
+  const unassessedCount = count - assessedCount;
+  const registeredCount = snapshots.filter((s) => s.isNewRegistration).length;
+  const demoCount = count - registeredCount;
+
   const avgOverallScore =
-    count > 0
-      ? Math.round(snapshots.reduce((sum, s) => sum + s.overallScore, 0) / count)
+    assessedCount > 0
+      ? Math.round(
+          assessedSnapshots.reduce((sum, s) => sum + (s.overallScore ?? 0), 0) /
+            assessedCount
+        )
       : 0;
   const avgReadinessScore =
-    count > 0
-      ? Math.round(snapshots.reduce((sum, s) => sum + s.readiness.score, 0) / count)
+    assessedCount > 0
+      ? Math.round(
+          assessedSnapshots.reduce((sum, s) => sum + (s.readiness?.score ?? 0), 0) /
+            assessedCount
+        )
       : 0;
 
-  // Proficiency level distribution
+  // Proficiency level distribution (only assessed students; track pending explicitly if present)
   const proficiencyDistribution = (config?.proficiencyLevels || []).map((lvl) => ({
     id: lvl.id,
     name: lvl.shortLabel,
     label: lvl.label,
-    count: snapshots.filter((s) => s.overallLevel.id === lvl.id).length,
+    count: assessedSnapshots.filter((s) => s.overallLevel.id === lvl.id).length,
   }));
+  if (unassessedCount > 0) {
+    proficiencyDistribution.push({
+      id: 'pending',
+      name: 'Pending',
+      label: 'Pending Assessment',
+      count: unassessedCount,
+    });
+  }
 
-  // Dimension averages & gap counts across detailed students
+  // Dimension averages & gap counts across assessed students
   const dimensionSummary = (config?.dimensions || []).map((dim) => {
-    const scoresForDim = snapshots.map((s) => Number(s.scores?.[dim.id] ?? 0));
-    const gapsForDim = snapshots.map((s) => {
+    const scoresForDim = assessedSnapshots.map((s) => Number(s.scores?.[dim.id] ?? 0));
+    const gapsForDim = assessedSnapshots.map((s) => {
       const entry = s.gapAnalysis.find((g) => g.dimensionId === dim.id);
       return entry?.gap ?? 0;
     });
@@ -626,35 +646,37 @@ export function computeInstitutionalSummary(
     .filter((d) => d.studentsWithGap > 0 || d.avgGap > 0)
     .sort((a, b) => b.avgGap - a.avgGap || b.studentsWithGap - a.studentsWithGap);
 
-  // Semester-wise trend up to selected semester
+  // Semester-wise trend up to selected semester (computed across students assessed at that semester)
   const clampedSem = Math.max(1, Math.min(8, Number(semesterNumber) || 1));
+  const ROMAN_TREND = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
   const semesterTrends = [];
   for (let sem = 1; sem <= clampedSem; sem += 1) {
     const semSnaps = students
       .map((st) => getHistoricalSnapshot(st, sem, config, catalog))
-      .filter(Boolean);
+      .filter((s) => s && s.isAssessed && s.semesterNumber === sem);
     const meanScore =
       semSnaps.length > 0
-        ? Math.round(semSnaps.reduce((acc, s) => acc + s.overallScore, 0) / semSnaps.length)
+        ? Math.round(semSnaps.reduce((acc, s) => acc + (s.overallScore ?? 0), 0) / semSnaps.length)
         : 0;
     const meanReadiness =
       semSnaps.length > 0
-        ? Math.round(semSnaps.reduce((acc, s) => acc + s.readiness.score, 0) / semSnaps.length)
+        ? Math.round(semSnaps.reduce((acc, s) => acc + (s.readiness?.score ?? 0), 0) / semSnaps.length)
         : 0;
 
     semesterTrends.push({
       semesterNumber: sem,
-      semesterCode: semSnaps[0]?.semesterCode || `Sem ${sem}`,
+      semesterCode: semSnaps[0]?.semesterCode || `Sem ${ROMAN_TREND[sem] || sem}`,
       avgOverallScore: meanScore,
       avgReadinessScore: meanReadiness,
     });
   }
 
-  // School-wise summaries across all 6 configured Schools
+  // School-wise summaries across configured Schools
   const schoolSummaries = schools.map((school) => {
     const schoolSnapshots = snapshots.filter(
       (s) => s.studentInfo.schoolId === school.id
     );
+    const assessedSchoolSnaps = schoolSnapshots.filter((s) => s.isAssessed);
     const schoolStudents = students.filter(
       (st) => st.studentInfo.schoolId === school.id
     );
@@ -675,16 +697,26 @@ export function computeInstitutionalSummary(
       };
     }
 
-    const schoolAvg = Math.round(
-      schoolSnapshots.reduce((acc, s) => acc + s.overallScore, 0) / schoolSnapshots.length
-    );
-    const schoolReadiness = Math.round(
-      schoolSnapshots.reduce((acc, s) => acc + s.readiness.score, 0) / schoolSnapshots.length
-    );
-    const allSchoolGaps = schoolSnapshots
+    const schoolAvg =
+      assessedSchoolSnaps.length > 0
+        ? Math.round(
+            assessedSchoolSnaps.reduce((acc, s) => acc + (s.overallScore ?? 0), 0) /
+              assessedSchoolSnaps.length
+          )
+        : null;
+    const schoolReadiness =
+      assessedSchoolSnaps.length > 0
+        ? Math.round(
+            assessedSchoolSnaps.reduce((acc, s) => acc + (s.readiness?.score ?? 0), 0) /
+              assessedSchoolSnaps.length
+          )
+        : null;
+    const allSchoolGaps = assessedSchoolSnaps
       .flatMap((s) => s.improvementAreas || [])
       .sort((a, b) => (b.gap ?? 0) - (a.gap ?? 0));
     const topGap = allSchoolGaps[0] || null;
+    const primaryHistorySource =
+      schoolSnapshots.find((s) => !s.isNewRegistration) || schoolSnapshots[0];
 
     return {
       ...school,
@@ -693,20 +725,20 @@ export function computeInstitutionalSummary(
       avgReadiness: schoolReadiness,
       topGap,
       snapshots: schoolSnapshots,
-      semesterHistory: schoolSnapshots[0]?.timelineSemesters || [],
+      semesterHistory: primaryHistorySource?.timelineSemesters || [],
       trainingRequirements: schoolTrainings,
     };
   });
 
-  // Intervention demand based on active gaps across cohorts
+  // Intervention demand based on active gaps across assessed students
   const interventionDemand = catalog
     .map((item) => {
-      const affectedCount = snapshots.filter((s) => {
+      const affectedCount = assessedSnapshots.filter((s) => {
         const dimGap = s.gapAnalysis.find((g) => g.dimensionId === item.dimensionId);
         return (
           item.applicableSchools.includes(s.studentInfo.schoolId) &&
           dimGap &&
-          dimGap.gap > 0
+          (dimGap.gap ?? 0) > 0
         );
       }).length;
 
@@ -721,6 +753,10 @@ export function computeInstitutionalSummary(
   return {
     isIllustrative: true,
     totalDetailedStudents: count,
+    registeredCount,
+    demoCount,
+    assessedCount,
+    unassessedCount,
     configuredSchoolsCount: schools.length,
     avgOverallScore,
     avgReadinessScore,
@@ -745,6 +781,32 @@ export function matchOpportunityToStudent(snapshot, opportunity, config) {
     snapshot.studentInfo.schoolId
   );
   const reqEntries = Object.entries(opportunity.requiredDimensions || {});
+
+  if (!snapshot.isAssessed) {
+    const dimensionChecks = reqEntries.map(([dimId, requiredScore]) => {
+      const dimMeta = config?.dimensions?.find((d) => d.id === dimId);
+      return {
+        dimensionId: dimId,
+        name: dimMeta?.name || dimId,
+        shortName: dimMeta?.shortName || dimId,
+        currentScore: null,
+        requiredScore,
+        gap: null,
+        met: false,
+      };
+    });
+    return {
+      isSchoolEligible,
+      readinessMet: false,
+      readinessGap: null,
+      dimensionChecks,
+      missingDimensions: dimensionChecks,
+      matchPercent: 0,
+      matchStatus: 'Pending Assessment',
+      isIllustrative: true,
+    };
+  }
+
   const dimensionChecks = reqEntries.map(([dimId, requiredScore]) => {
     const dimMeta = config?.dimensions?.find((d) => d.id === dimId);
     const currentScore = Number(snapshot.scores?.[dimId] ?? 0);
@@ -760,10 +822,11 @@ export function matchOpportunityToStudent(snapshot, opportunity, config) {
     };
   });
 
-  const readinessMet = snapshot.readiness.score >= (opportunity.minReadinessScore ?? 70);
+  const readinessScore = Number(snapshot.readiness?.score ?? 0);
+  const readinessMet = readinessScore >= (opportunity.minReadinessScore ?? 70);
   const readinessGap = Math.max(
     0,
-    (opportunity.minReadinessScore ?? 70) - snapshot.readiness.score
+    (opportunity.minReadinessScore ?? 70) - readinessScore
   );
 
   const metDims = dimensionChecks.filter((d) => d.met).length;
@@ -817,33 +880,43 @@ export function computeTnpSummary(
 
   const readyThreshold = config?.rules?.readinessReadyThreshold ?? 75;
   const developingThreshold = config?.rules?.readinessDevelopingThreshold ?? 60;
+  const assessedSnaps = base.snapshots.filter((s) => s.isAssessed);
 
   const readinessTiers = [
     {
       id: 'ready',
       name: 'Placement-Ready Tier',
-      count: base.snapshots.filter((s) => s.readiness.score >= readyThreshold).length,
+      count: assessedSnaps.filter((s) => (s.readiness?.score ?? 0) >= readyThreshold).length,
     },
     {
       id: 'developing',
       name: 'Developing Readiness',
-      count: base.snapshots.filter(
-        (s) => s.readiness.score >= developingThreshold && s.readiness.score < readyThreshold
+      count: assessedSnaps.filter(
+        (s) =>
+          (s.readiness?.score ?? 0) >= developingThreshold &&
+          (s.readiness?.score ?? 0) < readyThreshold
       ).length,
     },
     {
       id: 'foundation',
       name: 'Early Foundation',
-      count: base.snapshots.filter((s) => s.readiness.score < developingThreshold).length,
+      count: assessedSnaps.filter((s) => (s.readiness?.score ?? 0) < developingThreshold).length,
     },
   ];
+  if (base.unassessedCount > 0) {
+    readinessTiers.push({
+      id: 'pending',
+      name: 'Pending Assessment',
+      count: base.unassessedCount,
+    });
+  }
 
-  const studentsNeedingTraining = base.snapshots.filter(
+  const studentsNeedingTraining = assessedSnaps.filter(
     (s) => s.improvementAreas.length > 0
   );
 
-  const internshipReadyCount = base.snapshots.filter(
-    (s) => s.readiness.score >= 65 && s.semesterNumber >= 4
+  const internshipReadyCount = assessedSnaps.filter(
+    (s) => (s.readiness?.score ?? 0) >= 65 && s.semesterNumber >= 4
   ).length;
 
   const programParticipation = tnpPrograms.map((prog) => {

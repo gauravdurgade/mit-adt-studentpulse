@@ -174,14 +174,17 @@ function AssessmentManagement() {
               </thead>
               <tbody className="divide-y divide-mit-border">
                 {filteredSnapshots.map((snap) => (
-                  <tr key={snap.studentInfo.enrollmentNo}>
+                  <tr key={snap.studentId || snap.studentInfo.enrollmentNo}>
                     <td className="py-2.5 pr-4 font-semibold text-mit-ink">
-                      {snap.studentInfo.name}
+                      <div>{snap.studentInfo.name}</div>
+                      <div className="text-[11px] font-normal text-mit-muted">
+                        {snap.isNewRegistration ? 'Registered (PostgreSQL)' : 'Illustrative Demo'}
+                      </div>
                     </td>
                     <td className="py-2.5 px-3 text-mit-slate">{snap.studentInfo.schoolName}</td>
                     <td className="py-2.5 px-3 text-xs text-mit-muted">{snap.cycleLabel}</td>
                     <td className="py-2.5 px-3 font-bold mit-tabular text-mit-ink">
-                      {snap.overallScore} / 100
+                      {snap.isAssessed ? `${snap.overallScore} / 100` : 'Not Assessed'}
                     </td>
                     <td className="py-2.5 pl-3 text-xs text-mit-slate max-w-md">
                       {snap.assessmentSummary}

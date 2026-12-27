@@ -51,7 +51,7 @@ function SchoolsManagement() {
                   {school.code}
                 </span>
                 <span className="text-[11px] font-semibold text-mit-muted">
-                  {school.detailedRecordCount} demo record(s)
+                  {school.detailedRecordCount} record(s)
                 </span>
               </div>
               <h2 className="text-sm font-bold text-mit-ink mt-2">{school.name}</h2>
@@ -88,7 +88,7 @@ function SchoolsManagement() {
             </p>
           </div>
 
-          {primarySnapshot?.studentId && (
+          {primarySnapshot?.studentId && !primarySnapshot.isNewRegistration && (
             <Link
               to={`/case-studies/${primarySnapshot.studentId}?sem=${adminSemesterNumber}`}
               className="rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3.5 py-2 transition-colors"
@@ -115,6 +115,7 @@ function SchoolsManagement() {
                 }`}
               >
                 {snap.studentInfo.name}
+                {snap.isNewRegistration ? ' (DB)' : ''}
               </button>
             ))}
           </div>
@@ -147,18 +148,24 @@ function SchoolsManagement() {
                     <span className="font-semibold text-mit-ink">{dim.name}</span>
                     <div className="mit-tabular flex items-center gap-2">
                       <span className="text-mit-slate">
-                        {dim.score} / {dim.target}
+                        {typeof dim.score === 'number' ? dim.score : 'Pending'} / {dim.target}
                       </span>
                       <span
                         className={`font-semibold rounded-full px-2 py-0.5 border text-[10px] ${
-                          dim.gap >= 5
-                            ? 'bg-rose-50 text-rose-800 border-rose-200'
-                            : dim.gap > 0
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          dim.gap === null
+                            ? 'bg-slate-100 text-slate-700 border-slate-200'
+                            : dim.gap >= 5
+                              ? 'bg-rose-50 text-rose-800 border-rose-200'
+                              : dim.gap > 0
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         }`}
                       >
-                        {dim.gap > 0 ? `-${dim.gap} gap` : 'On Track'}
+                        {dim.gap === null
+                          ? 'Pending'
+                          : dim.gap > 0
+                            ? `-${dim.gap} gap`
+                            : 'On Track'}
                       </span>
                     </div>
                   </div>

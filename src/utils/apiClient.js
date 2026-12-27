@@ -84,8 +84,21 @@ export async function apiRequest(
   }
 }
 
-export function apiGet(path, opts) {
-  return apiRequest(path, { ...opts, method: 'GET' });
+export async function apiGet(path, opts = {}) {
+  try {
+    return await apiRequest(path, { ...opts, method: 'GET' });
+  } catch (err) {
+    const isTransient =
+      err instanceof ApiError && [0, 502, 503, 504].includes(err.status);
+    if (!isTransient || opts?.signal?.aborted) {
+      throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (opts?.signal?.aborted) {
+      throw new DOMException('Request aborted', 'AbortError');
+    }
+    return apiRequest(path, { ...opts, method: 'GET' });
+  }
 }
 
 export function apiPost(path, body, opts) {
