@@ -33,8 +33,9 @@ function TnpSkillGaps() {
           <div className="grid md:grid-cols-2 gap-3.5">
             {tnpSummary.commonSkillGaps.map((gap) => {
               const affectedStudents = tnpSummary.snapshots.filter((s) => {
+                if (!s.isAssessed) return false;
                 const entry = s.gapAnalysis.find((g) => g.dimensionId === gap.dimensionId);
-                return entry && entry.gap > 0;
+                return entry && (entry.gap ?? 0) > 0;
               });
 
               return (
@@ -49,10 +50,15 @@ function TnpSkillGaps() {
                     </span>
                   </div>
                   <div className="text-xs text-mit-slate">
-                    Affected cohorts ({affectedStudents.length}):{' '}
+                    Affected student(s) ({affectedStudents.length}):{' '}
                     <strong>
                       {affectedStudents
-                        .map((s) => `${s.studentInfo.name} (${s.studentInfo.schoolId})`)
+                        .map(
+                          (s) =>
+                            `${s.studentInfo.name} (${s.studentInfo.schoolId}${
+                              s.isNewRegistration ? ' · DB' : ''
+                            })`
+                        )
                         .join(', ')}
                     </strong>
                   </div>
@@ -62,7 +68,7 @@ function TnpSkillGaps() {
           </div>
         ) : (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs sm:text-sm text-emerald-900">
-            All five illustrative cohorts meet or exceed Year {academicYear} targets at Sem {ROMAN_SEM[tnpSemesterNumber]}. Select an earlier semester (e.g., Sem II or Sem IV) to inspect active remediation demand.
+            All {tnpSummary.assessedCount} assessed student record(s) meet or exceed Year {academicYear} targets at Sem {ROMAN_SEM[tnpSemesterNumber]}. Select an earlier semester (e.g., Sem I or Sem II) to inspect remediation demand.
           </div>
         )}
       </section>

@@ -38,14 +38,14 @@ function AdminDashboard() {
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="mit-card p-4">
           <div className="flex items-center justify-between text-xs text-mit-muted">
-            <span>Detailed Demo Records</span>
+            <span>Student Records</span>
             <Users className="w-4 h-4 text-blue-700" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-mit-ink mit-tabular">
             {institutionalSummary.totalDetailedStudents}
           </div>
           <div className="mt-1 text-[11px] text-mit-slate">
-            Longitudinal cohorts (8 sems each)
+            {institutionalSummary.demoCount} Demo · {institutionalSummary.registeredCount} Registered (DB)
           </div>
         </div>
 
@@ -84,10 +84,17 @@ function AdminDashboard() {
             <ClipboardCheck className="w-4 h-4 text-amber-700" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-mit-ink mit-tabular">
-            100%
+            {institutionalSummary.totalDetailedStudents > 0
+              ? Math.round(
+                  (institutionalSummary.assessedCount /
+                    institutionalSummary.totalDetailedStudents) *
+                    100
+                )
+              : 0}
+            %
           </div>
           <div className="mt-1 text-[11px] text-mit-slate">
-            {institutionalSummary.totalDetailedStudents}/{institutionalSummary.totalDetailedStudents} illustrative records at Sem {ROMAN_SEM[adminSemesterNumber]}
+            {institutionalSummary.assessedCount}/{institutionalSummary.totalDetailedStudents} assessed records (Sem {ROMAN_SEM[adminSemesterNumber]})
           </div>
         </div>
       </section>

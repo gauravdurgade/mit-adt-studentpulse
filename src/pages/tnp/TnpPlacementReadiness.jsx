@@ -12,7 +12,7 @@ const ROMAN_SEM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 
 function TnpPlacementReadiness() {
   const {
-    students,
+    allStudentProfiles,
     tnpSemesterNumber,
     tnpSummary,
     competencyConfig,
@@ -21,33 +21,36 @@ function TnpPlacementReadiness() {
   const [selectedStudentId, setSelectedStudentId] = useState('kabir-desai');
 
   const selectedStudentObj = useMemo(
-    () => students.find((s) => s.id === selectedStudentId) || students[0],
-    [students, selectedStudentId]
+    () => allStudentProfiles.find((s) => s.id === selectedStudentId) || allStudentProfiles[0],
+    [allStudentProfiles, selectedStudentId]
   );
 
   const selectedSnapshot = useMemo(() => {
-    const targetName = selectedStudentObj?.studentInfo.name || '';
+    const targetId = selectedStudentObj?.id || '';
     return (
-      tnpSummary.snapshots.find((s) => s.studentInfo.name === targetName) ||
+      tnpSummary.snapshots.find((s) => s.studentId === targetId) ||
       tnpSummary.snapshots[0]
     );
   }, [selectedStudentObj, tnpSummary.snapshots]);
 
   const historicalReadinessTrend = useMemo(() => {
     if (!selectedSnapshot || !selectedStudentObj) return [];
-    return selectedSnapshot.timelineSemesters.map((t) => {
-      const semSnap = getHistoricalSnapshot(
-        selectedStudentObj,
-        t.semesterNumber,
-        competencyConfig,
-        pathwayCatalog
-      );
-      return {
-        semesterCode: t.semesterCode,
-        avgOverallScore: t.overallScore,
-        avgReadinessScore: semSnap?.readiness?.score ?? 0,
-      };
-    });
+    return selectedSnapshot.timelineSemesters
+      .map((t) => {
+        const semSnap = getHistoricalSnapshot(
+          selectedStudentObj,
+          t.semesterNumber,
+          competencyConfig,
+          pathwayCatalog
+        );
+        if (!semSnap?.isAssessed) return null;
+        return {
+          semesterCode: t.semesterCode,
+          avgOverallScore: t.overallScore ?? 0,
+          avgReadinessScore: semSnap?.readiness?.score ?? 0,
+        };
+      })
+      .filter(Boolean);
   }, [selectedSnapshot, selectedStudentObj, competencyConfig, pathwayCatalog]);
 
   const readyThreshold = competencyConfig.rules?.readinessReadyThreshold ?? 75;
@@ -60,7 +63,7 @@ function TnpPlacementReadiness() {
       />
 
       <div className="rounded-xl border border-amber-200 bg-amber-50/85 px-4 py-3 text-xs text-amber-950">
-        <strong>Important Clarification:</strong> Placement readiness scores and tier labels are illustrative indicators computed against configurable thresholds (currently Ready ≥ {readyThreshold}%). They are <strong>not</strong> placement probabilities or guaranteed employment outcomes.
+        <strong>Important Clarification:</strong> Placement readiness scores and tier labels are illustrative indicators computed against configurable thresholds (currently Ready ≥ {readyThreshold}%). They are <strong>not</strong> placement probabilities or guaranteed employment outcomes, and no placement or internship history is fabricated for registered freshers.
       </div>
 
       {/* School-Wise Comparison + Student Readiness Table */}
@@ -76,13 +79,14 @@ function TnpPlacementReadiness() {
           <h2 className="text-base font-bold text-mit-ink">
             Student-wise Readiness Estimates (Sem {ROMAN_SEM[tnpSemesterNumber]})
           </h2>
-          <div className="space-y-2">
+          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
             {tnpSummary.snapshots.map((snap) => {
               const sid = snap.studentId || snap.studentInfo.name.toLowerCase().replace(/\s+/g, '-');
-              const isSelected = selectedSnapshot?.studentInfo.name === snap.studentInfo.name;
+              const isSelected = selectedSnapshot?.studentId === snap.studentId;
+              const isOlderSem = snap.semesterNumber < tnpSemesterNumber;
               return (
                 <button
-                  key={snap.studentInfo.enrollmentNo}
+                  key={sid}
                   type="button"
                   onClick={() => setSelectedStudentId(sid)}
                   className={`w-full text-left rounded-xl border p-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
@@ -92,12 +96,28 @@ function TnpPlacementReadiness() {
                   }`}
                 >
                   <div>
-                    <div className="text-sm font-bold text-mit-ink">{snap.studentInfo.name}</div>
-                    <div className="text-xs text-mit-muted">{snap.studentInfo.schoolName}</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-bold text-mit-ink">{snap.studentInfo.name}</span>
+                      <span
+                        className={`text-[10px] font-semibold border rounded-full px-2 py-0.5 ${
+                          snap.isNewRegistration
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-slate-100 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {snap.isNewRegistration ? 'Registered (DB)' : 'Demo'}
+                      </span>
+                      {isOlderSem && (
+                        <span className="text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded-full px-2 py-0.5">
+                          Latest: {snap.semesterCode}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-mit-muted mt-0.5">{snap.studentInfo.schoolName}</div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <div className="text-base font-bold text-emerald-800 mit-tabular">
-                      {snap.readiness.score}%
+                      {snap.isAssessed ? `${snap.readiness.score}%` : 'Pending'}
                     </div>
                     <div className="text-[11px] text-mit-slate">{snap.readiness.tierLabel}</div>
                   </div>
@@ -118,28 +138,43 @@ function TnpPlacementReadiness() {
             </h2>
 
             <div className="space-y-2">
-              {selectedSnapshot.gapAnalysis.map((dim) => (
-                <div key={dim.dimensionId} className="space-y-1 text-xs">
-                  <div className="flex justify-between">
-                    <span className="font-semibold text-mit-ink">{dim.name}</span>
-                    <span className="mit-tabular text-mit-slate">
-                      {dim.score} / Target {dim.target}
-                    </span>
+              {selectedSnapshot.gapAnalysis.map((dim) => {
+                const scoreVal = typeof dim.score === 'number' ? dim.score : 0;
+                return (
+                  <div key={dim.dimensionId} className="space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span className="font-semibold text-mit-ink">{dim.name}</span>
+                      <span className="mit-tabular text-mit-slate">
+                        {typeof dim.score === 'number'
+                          ? `${dim.score} / Target ${dim.target}`
+                          : `Not Assessed / Target ${dim.target}`}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${
+                          !selectedSnapshot.isAssessed
+                            ? 'bg-slate-300'
+                            : dim.gap >= 5
+                              ? 'bg-rose-500'
+                              : dim.gap > 0
+                                ? 'bg-amber-500'
+                                : 'bg-emerald-600'
+                        }`}
+                        style={{ width: `${scoreVal}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${
-                        dim.gap >= 5 ? 'bg-rose-500' : dim.gap > 0 ? 'bg-amber-500' : 'bg-emerald-600'
-                      }`}
-                      style={{ width: `${dim.score}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="pt-2 border-t border-mit-border space-y-2 text-xs">
-              {selectedSnapshot.improvementAreas.length > 0 ? (
+              {!selectedSnapshot.isAssessed ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-mit-slate">
+                  No competency assessment submitted yet for this fresher.
+                </div>
+              ) : selectedSnapshot.improvementAreas.length > 0 ? (
                 <div className="rounded-xl border border-rose-200 bg-rose-50/45 p-3 space-y-1">
                   <div className="font-bold text-rose-800 flex items-center gap-1.5">
                     <AlertTriangle className="w-3.5 h-3.5" />
@@ -156,7 +191,7 @@ function TnpPlacementReadiness() {
                     {selectedSnapshot.recommendedInterventions
                       .slice(0, 2)
                       .map((r) => r.title)
-                      .join(' · ')}
+                      .join(' · ') || selectedSnapshot.pathwayUpdate}
                   </div>
                 </div>
               ) : (
@@ -175,9 +210,15 @@ function TnpPlacementReadiness() {
               Historical Readiness Progression ({selectedSnapshot.studentInfo.name})
             </h2>
             <p className="text-xs text-mit-muted">
-              Competency &amp; illustrative readiness trend across Sem I – {selectedSnapshot.semesterCode}
+              Competency &amp; illustrative readiness trend across recorded semesters (Sem I – {selectedSnapshot.semesterCode})
             </p>
-            <InstitutionalTrendChart semesterTrends={historicalReadinessTrend} height={265} />
+            {historicalReadinessTrend.length > 0 ? (
+              <InstitutionalTrendChart semesterTrends={historicalReadinessTrend} height={265} />
+            ) : (
+              <div className="rounded-xl border border-dashed border-mit-border bg-mit-canvas/40 p-6 text-xs text-mit-muted text-center">
+                Progression trend will appear after submitting initial competency assessment scores.
+              </div>
+            )}
           </div>
         </section>
       )}

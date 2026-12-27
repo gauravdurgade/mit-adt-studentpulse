@@ -16,7 +16,7 @@ import TnpContextBar from '../../components/tnp/TnpContextBar';
 import { useEcosystem } from '../../context/EcosystemContext';
 
 const ROMAN_SEM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
-const TIER_COLORS = ['#059669', '#D97706', '#E11D48'];
+const TIER_COLORS = ['#059669', '#D97706', '#E11D48', '#64748B'];
 
 function TnpDashboard() {
   const { tnpSemesterNumber, tnpSummary } = useEcosystem();
@@ -33,21 +33,21 @@ function TnpDashboard() {
 
       {/* Explicit Illustrative Indicator Disclaimer */}
       <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-950">
-        <strong>Illustrative Readiness Notice:</strong> Readiness percentages and tiers are calculated from configurable demo weights in <code className="bg-emerald-100 px-1 rounded">competencyEngine.js</code> and do not represent official placement probabilities or guaranteed employment outcomes.
+        <strong>Analytics &amp; Data Scope Notice:</strong> Metrics combine the five illustrative demo cohorts with any registered PostgreSQL students (currently <strong>{tnpSummary.registeredCount} registered</strong>). Registered freshers show only their recorded profiles and submitted competency scores—no placement outcomes, internship records, or training participation are fabricated.
       </div>
 
       {/* 4 T&P KPI Cards */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="mit-card p-4">
           <div className="flex items-center justify-between text-xs text-mit-muted">
-            <span>Detailed Demo Records</span>
+            <span>Student Records</span>
             <Users className="w-4 h-4 text-emerald-700" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-mit-ink mit-tabular">
             {tnpSummary.totalDetailedStudents}
           </div>
           <div className="mt-1 text-[11px] text-mit-slate">
-            Across {tnpSummary.configuredSchoolsCount} configured Schools
+            {tnpSummary.demoCount} Demo · {tnpSummary.registeredCount} Registered (DB)
           </div>
         </div>
 
@@ -57,10 +57,10 @@ function TnpDashboard() {
             <Target className="w-4 h-4 text-emerald-700" />
           </div>
           <div className="mt-1.5 text-2xl font-bold text-mit-ink mit-tabular">
-            {tnpSummary.placementReadyCount} / {tnpSummary.totalDetailedStudents}
+            {tnpSummary.placementReadyCount} / {tnpSummary.assessedCount}
           </div>
           <div className="mt-1 text-[11px] text-emerald-800 font-medium">
-            Illustrative estimate at Sem {ROMAN_SEM[tnpSemesterNumber]}
+            Assessed est. at Sem {ROMAN_SEM[tnpSemesterNumber]}
           </div>
         </div>
 
@@ -128,7 +128,7 @@ function TnpDashboard() {
                   })}
                 </Pie>
                 <Tooltip
-                  formatter={(val, name) => [`${val} demo student(s)`, name]}
+                  formatter={(val, name) => [`${val} student(s)`, name]}
                   contentStyle={{
                     borderRadius: '0.75rem',
                     border: '1px solid #E5E7EB',

@@ -5,9 +5,11 @@ import { useEcosystem } from '../../context/EcosystemContext';
 
 function TnpTrainingPrograms() {
   const {
-    schools,
+    filterSchools,
     competencyConfig,
     students,
+    registeredStudents,
+    allStudentProfiles,
     tnpSemesterNumber,
     tnpSummary,
     enrollStudentInTnpProgram,
@@ -33,7 +35,7 @@ function TnpTrainingPrograms() {
     competencyConfig.dimensions.find((d) => d.id === dimId)?.shortName || dimId;
 
   const getStudentName = (studentId) =>
-    students.find((s) => s.id === studentId)?.studentInfo.name || studentId;
+    allStudentProfiles.find((s) => s.id === studentId)?.studentInfo.name || studentId;
 
   return (
     <div className="space-y-5">
@@ -80,8 +82,8 @@ function TnpTrainingPrograms() {
             onChange={(e) => setSchoolFilter(e.target.value)}
             className="w-full rounded-xl border border-mit-border bg-white px-3 py-2 text-xs sm:text-sm font-medium text-mit-ink"
           >
-            <option value="ALL">All Four Analytics Schools</option>
-            {schools.map((s) => (
+            <option value="ALL">All Configured Schools</option>
+            {filterSchools.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.code})
               </option>
@@ -154,11 +156,22 @@ function TnpTrainingPrograms() {
                       }
                       className="rounded-lg border border-mit-border bg-white px-2.5 py-1.5 text-xs font-medium text-mit-ink min-w-0 flex-1"
                     >
-                      {students.map((st) => (
-                        <option key={st.id} value={st.id}>
-                          {st.studentInfo.name} ({st.studentInfo.schoolId})
-                        </option>
-                      ))}
+                      {registeredStudents.length > 0 && (
+                        <optgroup label="Registered Students (PostgreSQL)">
+                          {registeredStudents.map((st) => (
+                            <option key={st.id} value={st.id}>
+                              {st.studentInfo.name} ({st.studentInfo.schoolId || 'Unassigned'})
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      <optgroup label="Illustrative Demo Cohorts">
+                        {students.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.studentInfo.name} ({st.studentInfo.schoolId})
+                          </option>
+                        ))}
+                      </optgroup>
                     </select>
                     <button
                       type="button"
