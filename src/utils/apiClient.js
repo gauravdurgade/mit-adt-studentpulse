@@ -9,7 +9,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiGet(path, { signal, timeoutMs = 15000 } = {}) {
+export async function apiRequest(
+  path,
+  { method = 'GET', body, signal, timeoutMs = 25000 } = {}
+) {
   const controller = new AbortController();
   let timedOut = false;
 
@@ -27,12 +30,20 @@ export async function apiGet(path, { signal, timeoutMs = 15000 } = {}) {
     signal.addEventListener('abort', forwardAbort, { once: true });
   }
 
+  const headers = { Accept: 'application/json' };
+  const fetchOptions = {
+    method,
+    headers,
+    signal: controller.signal,
+  };
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    fetchOptions.body = JSON.stringify(body);
+  }
+
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
+    const response = await fetch(`${API_BASE_URL}${path}`, fetchOptions);
 
     const contentType = response.headers.get('content-type') || '';
     const payload = contentType.includes('application/json')
@@ -73,6 +84,18 @@ export async function apiGet(path, { signal, timeoutMs = 15000 } = {}) {
   }
 }
 
+export function apiGet(path, opts) {
+  return apiRequest(path, { ...opts, method: 'GET' });
+}
+
+export function apiPost(path, body, opts) {
+  return apiRequest(path, { ...opts, method: 'POST', body });
+}
+
+export function apiPatch(path, body, opts) {
+  return apiRequest(path, { ...opts, method: 'PATCH', body });
+}
+
 export function fetchBackendHealth(opts) {
   return apiGet('/api/health', opts);
 }
@@ -89,10 +112,11 @@ export function fetchCompetencies(opts) {
   return apiGet('/api/competencies', opts);
 }
 
-export function fetchStudents({ schoolId, caseStudy } = {}, opts) {
+export function fetchStudents({ schoolId, caseStudy, includeDetails } = {}, opts) {
   const params = new URLSearchParams();
   if (schoolId) params.set('schoolId', schoolId);
   if (typeof caseStudy === 'boolean') params.set('caseStudy', String(caseStudy));
+  if (includeDetails) params.set('includeDetails', 'true');
   const qs = params.toString();
   return apiGet(`/api/students${qs ? `?${qs}` : ''}`, opts);
 }
@@ -103,4 +127,20 @@ export function fetchStudentDetail(studentId, opts) {
 
 export function fetchStudentAssessments(studentId, opts) {
   return apiGet(`/api/students/${encodeURIComponent(studentId)}/assessments`, opts);
+}
+
+export function createStudentRegistration(payload, opts) {
+  return apiPost('/api/students', payload, opts);
+}
+
+export function updateRegisteredStudent(studentId, payload, opts) {
+  return apiPatch(`/api/students/${encodeURIComponent(studentId)}`, payload, opts);
+}
+
+export function submitStudentAssessmentApi(studentId, payload, opts) {
+  return apiPost(
+    `/api/students/${encodeURIComponent(studentId)}/assessments`,
+    payload,
+    opts
+  );
 }

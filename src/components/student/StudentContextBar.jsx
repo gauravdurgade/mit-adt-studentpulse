@@ -67,7 +67,7 @@ function StudentContextBar({ title, subtitle }) {
               className="w-full rounded-xl border border-mit-border bg-white pl-9 pr-3 py-2 text-xs sm:text-sm font-semibold text-mit-ink focus:outline-none focus:ring-2 focus:ring-mit-violet-500/30 focus:border-mit-violet-600 cursor-pointer"
             >
               {registeredStudents.length > 0 && (
-                <optgroup label="New Student Registrations (Local Session)">
+                <optgroup label="Registered Students (PostgreSQL)">
                   {registeredStudents.map((student) => (
                     <option key={student.id} value={student.id}>
                       {student.studentInfo.name} ({student.studentInfo.enrollmentNo}) — New Fresher

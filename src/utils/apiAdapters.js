@@ -1,3 +1,4 @@
+import { REGISTRATION_SCHOOL_BY_ID } from '../config/registrationConfig.js';
 import { SCHOOL_BY_ID } from '../config/schoolsConfig.js';
 
 /**
@@ -96,9 +97,11 @@ export function adaptApiCompetenciesToConfig(apiCompetencies = [], baseConfig) {
 export function adaptApiStudentDetail(dbStudent) {
   if (!dbStudent || !dbStudent.id) return null;
 
+  const isCaseStudy = Boolean(dbStudent.isCaseStudy);
   const schoolName =
     dbStudent.school?.name ||
     SCHOOL_BY_ID[dbStudent.schoolId]?.name ||
+    REGISTRATION_SCHOOL_BY_ID[dbStudent.schoolId]?.name ||
     'School Not Selected (Optional)';
 
   const assessments = Array.isArray(dbStudent.assessments)
@@ -111,7 +114,7 @@ export function adaptApiStudentDetail(dbStudent) {
     )
   );
 
-  const semesters = assessments.map((assessment) => {
+  const adaptedSemesters = assessments.map((assessment) => {
     const results = Array.isArray(assessment.results) ? assessment.results : [];
     const scores =
       results.length > 0
@@ -123,7 +126,7 @@ export function adaptApiStudentDetail(dbStudent) {
         ? 'Completed'
         : assessment.status === 'NOT_STARTED'
           ? 'Not Started'
-          : assessment.status || 'Completed';
+          : assessment.status || (scores ? 'Completed' : 'Not Started');
 
     return {
       semesterNumber: assessment.semesterNumber,
@@ -150,6 +153,33 @@ export function adaptApiStudentDetail(dbStudent) {
     };
   });
 
+  const semesters =
+    adaptedSemesters.length > 0 || isCaseStudy
+      ? adaptedSemesters
+      : [
+          {
+            semesterNumber: 1,
+            academicYear: 1,
+            yearLabel: 'First Year',
+            semesterCode: 'Sem I',
+            cycleLabel: 'New Student Entry',
+            sgpa: null,
+            cgpa: null,
+            journeyStage: 'Registration & Freshers Profile',
+            scores: null,
+            assessmentStatus: 'Not Started',
+            submittedAt: null,
+            assessmentSummary:
+              'New student registration completed. Competency assessment scores are pending initial evaluation.',
+            sportsEvidence: null,
+            careerEvidenceNote: null,
+            completedInterventions: [],
+            projectsAndAchievements: [],
+            pathwayUpdate:
+              'Complete an initial competency assessment to generate personalized skill-gap recommendations.',
+          },
+        ];
+
   const semesterFacultySessions = {};
   for (const [semKey, pathway] of Object.entries(pathwaysBySemester)) {
     if (
@@ -160,23 +190,55 @@ export function adaptApiStudentDetail(dbStudent) {
     }
   }
 
+  const normalizedFreshersProfile =
+    dbStudent.freshersProfile && typeof dbStudent.freshersProfile === 'object'
+      ? {
+          ...dbStudent.freshersProfile,
+          schoolId: dbStudent.schoolId || dbStudent.freshersProfile.schoolId || '',
+          department: dbStudent.department || dbStudent.freshersProfile.department || '',
+          course: dbStudent.program || dbStudent.freshersProfile.course || '',
+          documents: Array.isArray(dbStudent.freshersProfile.documents)
+            ? dbStudent.freshersProfile.documents
+            : [],
+        }
+      : !isCaseStudy
+        ? {
+            schoolId: dbStudent.schoolId || '',
+            department: dbStudent.department || '',
+            course: dbStudent.program || '',
+            documents: [],
+          }
+        : null;
+
+  const registrationCode =
+    dbStudent.registrationCode || dbStudent.enrollmentNo || dbStudent.id;
+
   return {
     id: dbStudent.id,
     dataSource: 'neon',
-    isIllustrative: Boolean(dbStudent.isCaseStudy),
-    isNewRegistration: !dbStudent.isCaseStudy,
+    isIllustrative: true,
+    isNewRegistration: !isCaseStudy,
     isAlternativeJourney: Boolean(dbStudent.isAlternativeJourney),
     journeyBadge: dbStudent.journeyBadge || undefined,
+    registrationData: !isCaseStudy
+      ? {
+          registrationCode,
+          registeredAt: dbStudent.createdAt || null,
+          email: dbStudent.email || '',
+          phone: dbStudent.phone || '',
+        }
+      : null,
+    freshersProfile: normalizedFreshersProfile,
     studentInfo: {
       name: dbStudent.name,
-      enrollmentNo: dbStudent.enrollmentNo || dbStudent.registrationCode || dbStudent.id,
+      enrollmentNo: dbStudent.enrollmentNo || registrationCode,
       schoolId: dbStudent.schoolId || '',
       schoolName,
       department: dbStudent.department || '',
       program: dbStudent.program || 'Program Not Selected (Optional)',
-      cohort: dbStudent.cohort || '',
-      mentorLabel: dbStudent.mentorLabel || '',
-      careerTrack: dbStudent.careerTrack || '',
+      cohort: dbStudent.cohort || (isCaseStudy ? '' : 'Freshers Entry'),
+      mentorLabel: dbStudent.mentorLabel || (isCaseStudy ? '' : 'Pending Mentor Assignment'),
+      careerTrack: dbStudent.careerTrack || (isCaseStudy ? '' : 'To Be Explored'),
       careerInterests: Array.isArray(dbStudent.careerInterests)
         ? dbStudent.careerInterests
         : [],

@@ -17,6 +17,8 @@ function EditFreshersProfile() {
   const [newFilesMap, setNewFilesMap] = useState({});
   const [removedDocIds, setRemovedDocIds] = useState([]);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     if (!activeStudent) return;
@@ -36,6 +38,7 @@ function EditFreshersProfile() {
     setNewFilesMap({});
     setRemovedDocIds([]);
     setSavedNotice(false);
+    setSaveError('');
   }, [activeStudent?.id]);
 
   if (!activeStudent) return null;
@@ -45,7 +48,7 @@ function EditFreshersProfile() {
       <div className="space-y-5">
         <StudentContextBar
           title="Edit Freshers Profile"
-          subtitle="Profile editing applies to newly registered students in this browser session."
+          subtitle="Profile editing applies to newly registered students persisted in PostgreSQL."
         />
         <div className="mit-card p-6 space-y-3">
           <h2 className="text-base font-bold text-mit-ink">
@@ -109,24 +112,36 @@ function EditFreshersProfile() {
     setSavedNotice(false);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    if (!basicInfo.fullName.trim()) return;
+    if (isSaving || !basicInfo.fullName.trim()) return;
 
     const rawNewFiles = {};
     for (const [docId, entry] of Object.entries(newFilesMap)) {
       if (entry?.file) rawNewFiles[docId] = entry.file;
     }
 
-    updateRegisteredStudentProfile(activeStudent.id, {
-      basicInfo,
-      freshersProfile,
-      newFiles: rawNewFiles,
-      removedDocIds,
-    });
-    setNewFilesMap({});
-    setRemovedDocIds([]);
-    setSavedNotice(true);
+    setSaveError('');
+    setSavedNotice(false);
+    setIsSaving(true);
+    try {
+      await updateRegisteredStudentProfile(activeStudent.id, {
+        basicInfo,
+        freshersProfile,
+        newFiles: rawNewFiles,
+        removedDocIds,
+      });
+      setNewFilesMap({});
+      setRemovedDocIds([]);
+      setSavedNotice(true);
+    } catch (err) {
+      setSaveError(
+        err?.message ||
+          'Unable to update Freshers Profile in PostgreSQL. Please check backend connectivity.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -200,10 +215,19 @@ function EditFreshersProfile() {
         onRemoveDocument={handleRemoveDocument}
       />
 
+      {saveError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-medium text-rose-800"
+        >
+          {saveError}
+        </div>
+      )}
+
       {savedNotice && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-center gap-2 text-xs sm:text-sm font-semibold text-emerald-800">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
-          Freshers Profile updated and saved in browser storage.
+          Freshers Profile updated and saved in PostgreSQL.
         </div>
       )}
 
@@ -218,10 +242,11 @@ function EditFreshersProfile() {
 
         <button
           type="submit"
-          className="inline-flex items-center gap-2 rounded-xl bg-mit-violet-600 hover:bg-mit-purple-800 text-white text-sm font-semibold px-5 py-2.5 transition-colors cursor-pointer"
+          disabled={isSaving}
+          className="inline-flex items-center gap-2 rounded-xl bg-mit-violet-600 hover:bg-mit-purple-800 disabled:opacity-60 text-white text-sm font-semibold px-5 py-2.5 transition-colors cursor-pointer"
         >
           <Save className="w-4 h-4" />
-          Save Profile Changes
+          {isSaving ? 'Saving Changes...' : 'Save Profile Changes'}
         </button>
       </div>
     </form>

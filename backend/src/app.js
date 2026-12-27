@@ -10,12 +10,17 @@ export function createApp() {
   const app = express();
 
   const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+  const allowedOrigins = corsOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
   app.use(
     cors({
-      origin: corsOrigin.split(',').map((origin) => origin.trim()),
+      origin: allowedOrigins.length > 0 ? allowedOrigins : ['http://localhost:5173'],
     })
   );
-  app.use(express.json());
+  app.use(express.json({ limit: '1mb' }));
 
   app.use('/api/health', healthRoutes);
   app.use('/api/schools', schoolRoutes);
