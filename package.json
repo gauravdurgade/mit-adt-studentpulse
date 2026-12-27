@@ -1,9 +1,9 @@
 {
-  "name": "mit-adt-elevate",
+  "name": "mit-adt-studentpulse",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "MIT-ADT ELEVATE — Integrated Student Competency Assessment and Development Ecosystem (Frontend Prototype)",
+  "description": "MIT-ADT Student Pulse (STUDENTPULSE) — Integrated Student Competency Assessment and Skills Development Ecosystem (Full-Stack MVP)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

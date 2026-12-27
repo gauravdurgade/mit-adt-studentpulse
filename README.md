@@ -156,16 +156,17 @@ DATABASE_URL="YOUR_POSTGRESQL_CONNECTION_STRING"
 
 Never commit database credentials or private environment variables.
 
-### 4. Generate Prisma Client
+### 4. Generate Prisma Client & Seed Data
 
 ```bash
 npm run prisma:generate
 ```
 
-For an existing database with migrations, apply them using:
+For an existing database with migrations, apply them and seed baseline data using:
 
 ```bash
 npx prisma migrate deploy
+npm run db:seed
 ```
 
 ### 5. Start the backend
@@ -190,6 +191,8 @@ Open the local Vite URL shown in the terminal, normally:
 http://localhost:5173
 ```
 
+In development, Vite proxies `/api/*` requests to `http://localhost:4000` (`vite.config.js`). For Vercel production builds, configure `VITE_API_BASE_URL` to point to the Render backend.
+
 ## Backend API
 
 The backend provides REST API functionality for:
@@ -201,10 +204,10 @@ The backend provides REST API functionality for:
 | GET | `/api/students` | Retrieve student records |
 | POST | `/api/students` | Register a student |
 | GET | `/api/students/:id` | Retrieve a student record |
-| PATCH | `/api/students/:id` | Update student profile |
+| PATCH | `/api/students/:id` | Update registered student profile (`403` for case studies) |
 | GET | `/api/competencies` | Retrieve competency framework |
 | GET | `/api/students/:id/assessments` | Retrieve student assessments |
-| POST | `/api/students/:id/assessments` | Submit an assessment |
+| POST | `/api/students/:id/assessments` | Submit an assessment (`403` for case studies) |
 
 ## Database Design
 
@@ -218,15 +221,20 @@ The Prisma data model includes:
 - LearningPathway
 - LearningActivity
 
-Registered student records are stored in PostgreSQL. Illustrative longitudinal case-study records are distinguished from registered records through the `isCaseStudy` field.
+Registered student records are stored in PostgreSQL. Illustrative longitudinal case-study records are distinguished from registered records through the `isCaseStudy` field (`isCaseStudy: true` for the five 8-semester case studies across the 4 analytics Schools; `isCaseStudy: false` for registered students across the 9 registration Schools, totaling 10 unique `School` rows and 7 competency dimensions including `Sports`).
+
+### Current Persistence Scope
+
+- **PostgreSQL-backed:** Schools (`10`), Competency dimensions (`7`), seeded longitudinal case studies (`5`), newly registered students + Freshers Profiles + uploaded document **metadata**, and submitted Sem I–VIII competency assessments.
+- **Browser-local / session-only:** Uploaded binary file previews (`URL.createObjectURL` in current session memory only), Admin competency framework weight/target overrides (`localStorage`), assessment cycle toggles (React state), Student catalog activity demo enrollments (`localStorage`), and T&P training program enrollments (`localStorage`).
 
 ## Deployment
 
 ### Frontend
-Hosted on Vercel and connected to the GitHub repository.
+Hosted on Vercel (`https://mit-adt-elevate.vercel.app`) with `vercel.json` SPA rewrites and `VITE_API_BASE_URL` pointing to the backend.
 
 ### Backend
-Hosted on Render as a Node.js web service.
+Hosted on Render (`https://student-pulse-backend.onrender.com`) as a Node.js web service (`backend` root directory, build command `npm install && npx prisma generate`, start command `npm start`).
 
 ### Database
 Hosted on Neon PostgreSQL and accessed through Prisma.

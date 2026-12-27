@@ -117,10 +117,11 @@ Verified workflows include:
 
 This is a working academic prototype, not a fully production-ready university information system.
 
-- Some longitudinal case-study records and competency scores are illustrative.
-- Readiness estimates and opportunity matching are demonstration calculations, not actual employment predictions.
+- Some longitudinal case-study records (`5` demo cohorts across `4` analytics Schools) and competency scores are illustrative.
+- Readiness estimates and opportunity matching are demonstration calculations, not actual employment predictions, and no placement/internship/training outcomes are fabricated for newly registered students.
+- Uploaded document metadata persists in PostgreSQL, while binary file previews stay active in browser session memory only (`URL.createObjectURL`) and expire on reload.
+- Admin competency framework overrides, assessment cycle toggles, Student catalog activity demo enrollments, and T&P program enrollments currently persist locally in browser state/`localStorage` rather than PostgreSQL.
 - Secure authentication and server-side role-based authorization remain future requirements.
-- Secure document storage and additional institutional integrations are not yet implemented.
 - Production use with sensitive student information requires additional security controls.
 
 ## Future Enhancements
