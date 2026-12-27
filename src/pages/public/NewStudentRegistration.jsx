@@ -19,6 +19,8 @@ function NewStudentRegistration() {
     phone: '',
   });
   const [nameError, setNameError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const [freshersProfile, setFreshersProfile] = useState({
     schoolId: '',
@@ -88,7 +90,8 @@ function NewStudentRegistration() {
     }));
   };
 
-  const finalizeRegistration = (skipOptionalProfile = false) => {
+  const finalizeRegistration = async (skipOptionalProfile = false) => {
+    if (isSubmitting) return;
     if (!basicInfo.fullName.trim()) {
       setStep(1);
       setNameError('Please enter your full name to register.');
@@ -102,16 +105,27 @@ function NewStudentRegistration() {
       }
     }
 
-    registerNewStudent({
-      basicInfo,
-      freshersProfile: skipOptionalProfile
-        ? { schoolId: '', department: '', course: '', documents: [] }
-        : freshersProfile,
-      pendingFiles: rawFileMap,
-    });
+    setSubmitError('');
+    setIsSubmitting(true);
+    try {
+      await registerNewStudent({
+        basicInfo,
+        freshersProfile: skipOptionalProfile
+          ? { schoolId: '', department: '', course: '', documents: [] }
+          : freshersProfile,
+        pendingFiles: rawFileMap,
+      });
 
-    selectRole(ROLE_IDS.STUDENT);
-    navigate('/student/dashboard');
+      selectRole(ROLE_IDS.STUDENT);
+      navigate('/student/dashboard');
+    } catch (err) {
+      setSubmitError(
+        err?.message ||
+          'Unable to save registration to PostgreSQL. Please ensure the backend server is reachable and try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const sessionUrlsForForm = Object.fromEntries(
@@ -252,22 +266,33 @@ function NewStudentRegistration() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => setStep(1)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-mit-border bg-white hover:bg-slate-50 text-xs font-semibold text-mit-ink px-3 py-2 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-xl border border-mit-border bg-white hover:bg-slate-50 disabled:opacity-60 text-xs font-semibold text-mit-ink px-3 py-2 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Edit Basic Info
                 </button>
                 <button
                   type="button"
+                  disabled={isSubmitting}
                   onClick={() => finalizeRegistration(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-mit-violet-600 bg-white hover:bg-mit-violet-50 text-mit-purple-800 text-xs font-semibold px-3.5 py-2 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-mit-violet-600 bg-white hover:bg-mit-violet-50 disabled:opacity-60 text-mit-purple-800 text-xs font-semibold px-3.5 py-2 cursor-pointer"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
-                  Skip Optional Profile &amp; Open Dashboard
+                  {isSubmitting ? 'Saving...' : 'Skip Optional Profile & Open Dashboard'}
                 </button>
               </div>
             </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-medium text-rose-800"
+              >
+                {submitError}
+              </div>
+            )}
 
             <FreshersProfileForm
               profile={freshersProfile}
@@ -281,8 +306,9 @@ function NewStudentRegistration() {
             <div className="mit-card p-4 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => setStep(1)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-mit-border bg-white hover:bg-slate-50 text-mit-ink text-xs sm:text-sm font-semibold px-4 py-2.5 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-mit-border bg-white hover:bg-slate-50 disabled:opacity-60 text-mit-ink text-xs sm:text-sm font-semibold px-4 py-2.5 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back
@@ -290,11 +316,12 @@ function NewStudentRegistration() {
 
               <button
                 type="button"
+                disabled={isSubmitting}
                 onClick={() => finalizeRegistration(false)}
-                className="inline-flex items-center gap-2 rounded-xl bg-mit-violet-600 hover:bg-mit-purple-800 text-white text-sm font-semibold px-5 py-2.5 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl bg-mit-violet-600 hover:bg-mit-purple-800 disabled:opacity-60 text-white text-sm font-semibold px-5 py-2.5 transition-colors cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                Submit Profile &amp; Open Student Dashboard
+                {isSubmitting ? 'Saving Registration...' : 'Submit Profile & Open Student Dashboard'}
               </button>
             </div>
           </div>

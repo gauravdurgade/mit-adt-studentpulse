@@ -421,7 +421,7 @@ function FreshersProfileForm({
         <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 flex items-start gap-2 text-xs text-blue-950">
           <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
           <span>
-            <strong>Frontend Prototype Storage Notice:</strong> File metadata (name, type, size) is saved in browser <code className="bg-blue-100 px-1 rounded">localStorage</code>. File previews remain active during this browser session only and are not stored on a remote or secure document server.
+            <strong>Document Metadata &amp; Preview Notice:</strong> File metadata (name, type, size) is saved with your Freshers Profile in PostgreSQL. Live file previews remain active during this browser session only and are not uploaded to a remote file server.
           </span>
         </div>
 

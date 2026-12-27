@@ -1,9 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_COMPETENCY_CONFIG } from '../config/competencyConfig';
-import {
-  generateUniqueRegistrationIds,
-  REGISTRATION_SCHOOL_BY_ID,
-} from '../config/registrationConfig';
 import { ANALYTICS_SCHOOLS, CONFIRMED_SCHOOLS } from '../config/schoolsConfig';
 import { CASE_STUDY_STUDENTS } from '../data/caseStudies';
 import {
@@ -20,11 +16,14 @@ import {
   adaptApiStudentDetail,
 } from '../utils/apiAdapters';
 import {
+  createStudentRegistration,
   fetchBackendHealth,
   fetchCompetencies,
   fetchSchools,
   fetchStudentDetail,
   fetchStudents,
+  submitStudentAssessmentApi,
+  updateRegisteredStudent,
 } from '../utils/apiClient';
 import {
   analyzeSkillGaps,
@@ -108,6 +107,7 @@ export function EcosystemProvider({ children }) {
     competenciesSource: 'mock-fallback',
     activeStudentSource: 'mock-fallback',
     cohortsSource: 'mock-fallback',
+    registeredStudentsSource: 'loading',
     hydratedCohortCount: 0,
     expectedCohortCount: CASE_STUDY_STUDENTS.length,
     failedCohortIds: [],
@@ -139,7 +139,10 @@ export function EcosystemProvider({ children }) {
       ...CASE_STUDY_STUDENTS.map((s) => s.id),
       ...(readStoredJson(REGISTERED_STUDENTS_STORAGE_KEY, []) || []).map((s) => s.id),
     ]);
-    if (!stored?.activeStudentId || !validIds.has(stored.activeStudentId)) {
+    const isRegId =
+      typeof stored?.activeStudentId === 'string' &&
+      stored.activeStudentId.startsWith('reg-');
+    if (!stored?.activeStudentId || (!validIds.has(stored.activeStudentId) && !isRegId)) {
       return { ...DEFAULT_STUDENT_UI, enrolledActivities: stored?.enrolledActivities || {} };
     }
     return stored;
@@ -208,14 +211,31 @@ export function EcosystemProvider({ children }) {
 
     async function bootstrapFromBackend() {
       try {
-        const [healthRes, schoolsRes, competenciesRes, studentsRes] = await Promise.all([
+        const [
+          healthRes,
+          schoolsRes,
+          competenciesRes,
+          studentsRes,
+          registeredRes,
+        ] = await Promise.all([
           fetchBackendHealth({ signal: controller.signal }),
           fetchSchools({ analytics: true }, { signal: controller.signal }),
           fetchCompetencies({ signal: controller.signal }),
           fetchStudents({ caseStudy: true }, { signal: controller.signal }),
+          fetchStudents(
+            { caseStudy: false, includeDetails: true },
+            { signal: controller.signal }
+          ).catch(() => null),
         ]);
 
         if (cancelled) return;
+
+        if (registeredRes?.ok && Array.isArray(registeredRes.data)) {
+          const adaptedRegistered = registeredRes.data
+            .map(adaptApiStudentDetail)
+            .filter(Boolean);
+          setRegisteredStudents(adaptedRegistered);
+        }
 
         const dbConnected = Boolean(healthRes?.data?.database?.connected);
         const adaptedSchools = adaptApiSchoolsToAnalytics(
@@ -252,6 +272,10 @@ export function EcosystemProvider({ children }) {
 
         const cohortIds = (directoryList || CASE_STUDY_STUDENTS).map((s) => s.id);
         const schoolsSource = hasLiveSchools ? 'neon' : 'mock-fallback';
+        const registeredStudentsSource =
+          registeredRes?.ok && Array.isArray(registeredRes.data)
+            ? 'neon'
+            : 'local-fallback';
         const competenciesSource = hasLiveCompetencies
           ? hasStoredConfigOverrideRef.current
             ? 'local-override'
@@ -264,6 +288,7 @@ export function EcosystemProvider({ children }) {
           healthConnected: dbConnected,
           schoolsSource,
           competenciesSource,
+          registeredStudentsSource,
           expectedCohortCount: cohortIds.length,
           isLoadingBootstrap: false,
           isHydratingCohorts: true,
@@ -330,6 +355,7 @@ export function EcosystemProvider({ children }) {
             ? 'local-override'
             : 'mock-fallback',
           cohortsSource: 'mock-fallback',
+          registeredStudentsSource: 'local-fallback',
           hydratedCohortCount: 0,
           isLoadingBootstrap: false,
           isHydratingCohorts: false,
@@ -410,7 +436,11 @@ export function EcosystemProvider({ children }) {
       setDataSourceStatus((prev) => ({
         ...prev,
         isLoadingActiveStudent: false,
-        activeStudentSource: activeRegisteredStudent ? 'local-registration' : prev.activeStudentSource,
+        activeStudentSource: activeRegisteredStudent
+          ? activeRegisteredStudent.dataSource === 'neon'
+            ? 'neon'
+            : 'local-registration'
+          : prev.activeStudentSource,
       }));
       return undefined;
     }
@@ -655,109 +685,101 @@ export function EcosystemProvider({ children }) {
     });
   };
 
-  const registerNewStudent = ({ basicInfo, freshersProfile = {}, pendingFiles = {} }) => {
-    const { id, registrationCode } = generateUniqueRegistrationIds();
-    const schoolId = freshersProfile.schoolId || '';
-    const schoolObj = schoolId ? REGISTRATION_SCHOOL_BY_ID[schoolId] : null;
-    const schoolName = schoolObj ? schoolObj.name : 'School Not Selected (Optional)';
-    const cleanProgram = freshersProfile.course?.trim() || 'Program Not Selected (Optional)';
-    const cleanDepartment = freshersProfile.department?.trim() || '';
+  const registerNewStudent = async ({ basicInfo, freshersProfile = {}, pendingFiles = {} }) => {
+    const cleanDocs = (freshersProfile.documents || []).map((doc) => ({
+      id: doc.id,
+      docType: doc.docType,
+      fileName: doc.fileName,
+      fileSize: doc.fileSize,
+      mimeType: doc.mimeType,
+      uploadedAt: doc.uploadedAt,
+    }));
 
-    const newUrls = {};
-    const storedDocs = (freshersProfile.documents || []).map((doc) => {
-      const fileObj = pendingFiles[doc.id];
-      if (fileObj && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-        newUrls[doc.id] = URL.createObjectURL(fileObj);
-      }
-      return {
-        id: doc.id,
-        docType: doc.docType,
-        fileName: doc.fileName,
-        fileSize: doc.fileSize,
-        mimeType: doc.mimeType,
-        uploadedAt: doc.uploadedAt,
-      };
-    });
-
-    if (Object.keys(newUrls).length > 0) {
-      setSessionDocumentUrls((prev) => ({ ...prev, ...newUrls }));
-    }
-
-    const newStudentRecord = {
-      id,
-      isIllustrative: true,
-      isNewRegistration: true,
-      registrationData: {
-        registrationCode,
-        registeredAt: new Date().toISOString(),
+    const payload = {
+      basicInfo: {
+        fullName: basicInfo.fullName.trim(),
         email: basicInfo.email?.trim() || '',
         phone: basicInfo.phone?.trim() || '',
       },
       freshersProfile: {
         ...freshersProfile,
-        schoolId,
-        department: cleanDepartment,
+        schoolId: freshersProfile.schoolId || '',
+        department: freshersProfile.department?.trim() || '',
         course: freshersProfile.course?.trim() || '',
-        documents: storedDocs,
+        documents: cleanDocs,
       },
-      studentInfo: {
-        name: basicInfo.fullName.trim(),
-        enrollmentNo: registrationCode,
-        schoolId,
-        schoolName,
-        department: cleanDepartment,
-        program: cleanProgram,
-        cohort: 'Freshers Entry (Local Session)',
-        mentorLabel: 'Pending Mentor Assignment',
-        careerTrack: freshersProfile.careerInterest?.trim() || 'To Be Explored',
-      },
-      initialBaseline: {
-        registrationDate: new Date().toISOString().slice(0, 10),
-        recommendedSchoolId: null,
-        diagnosticSummary: 'Initial diagnostic assessment has not been taken yet.',
-        scores: null,
-      },
-      semesters: [
-        {
-          semesterNumber: 1,
-          academicYear: 1,
-          yearLabel: 'First Year',
-          semesterCode: 'Sem I',
-          cycleLabel: 'New Student Entry',
-          sgpa: null,
-          cgpa: null,
-          journeyStage: 'Registration & Freshers Profile',
-          scores: null,
-          assessmentSummary:
-            'New student registration completed. Competency assessment scores are pending initial evaluation.',
-          completedInterventions: [],
-          projectsAndAchievements: [],
-          pathwayUpdate:
-            'Complete an initial competency assessment to generate personalized skill-gap recommendations.',
-        },
-      ],
-      finalProfileSummary: null,
     };
 
-    setRegisteredStudents((prev) => [newStudentRecord, ...prev]);
+    const res = await createStudentRegistration(payload);
+    const adaptedStudent = adaptApiStudentDetail(res?.data);
+    if (!adaptedStudent) {
+      throw new Error('Failed to parse created student record from backend.');
+    }
+
+    const newUrls = {};
+    for (const doc of adaptedStudent.freshersProfile?.documents || cleanDocs) {
+      const fileObj = pendingFiles[doc.id];
+      if (fileObj && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        newUrls[doc.id] = URL.createObjectURL(fileObj);
+      }
+    }
+
+    if (Object.keys(newUrls).length > 0) {
+      setSessionDocumentUrls((prev) => ({ ...prev, ...newUrls }));
+    }
+
+    setRegisteredStudents((prev) => [
+      adaptedStudent,
+      ...prev.filter((s) => s.id !== adaptedStudent.id),
+    ]);
     setStudentUiState((prev) => ({
       ...prev,
-      activeStudentId: id,
+      activeStudentId: adaptedStudent.id,
       activeSemesterNumber: 1,
     }));
+    setDataSourceStatus((prev) => ({
+      ...prev,
+      registeredStudentsSource: 'neon',
+      activeStudentSource: 'neon',
+      lastSyncedAt: new Date().toISOString(),
+    }));
 
-    return newStudentRecord;
+    return adaptedStudent;
   };
 
-  const updateRegisteredStudentProfile = (
+  const updateRegisteredStudentProfile = async (
     studentId,
     { basicInfo, freshersProfile = {}, newFiles = {}, removedDocIds = [] }
   ) => {
-    const schoolId = freshersProfile.schoolId || '';
-    const schoolObj = schoolId ? REGISTRATION_SCHOOL_BY_ID[schoolId] : null;
-    const schoolName = schoolObj ? schoolObj.name : 'School Not Selected (Optional)';
-    const cleanProgram = freshersProfile.course?.trim() || 'Program Not Selected (Optional)';
-    const cleanDepartment = freshersProfile.department?.trim() || '';
+    const cleanDocs = (freshersProfile.documents || []).map((doc) => ({
+      id: doc.id,
+      docType: doc.docType,
+      fileName: doc.fileName,
+      fileSize: doc.fileSize,
+      mimeType: doc.mimeType,
+      uploadedAt: doc.uploadedAt,
+    }));
+
+    const payload = {
+      basicInfo: {
+        fullName: basicInfo?.fullName?.trim(),
+        email: basicInfo?.email !== undefined ? basicInfo.email.trim() : undefined,
+        phone: basicInfo?.phone !== undefined ? basicInfo.phone.trim() : undefined,
+      },
+      freshersProfile: {
+        ...freshersProfile,
+        schoolId: freshersProfile.schoolId || '',
+        department: freshersProfile.department?.trim() || '',
+        course: freshersProfile.course?.trim() || '',
+        documents: cleanDocs,
+      },
+    };
+
+    const res = await updateRegisteredStudent(studentId, payload);
+    const adaptedStudent = adaptApiStudentDetail(res?.data);
+    if (!adaptedStudent) {
+      throw new Error('Failed to parse updated student record from backend.');
+    }
 
     setSessionDocumentUrls((prev) => {
       const next = { ...prev };
@@ -775,47 +797,18 @@ export function EcosystemProvider({ children }) {
       return next;
     });
 
-    const cleanDocs = (freshersProfile.documents || []).map((doc) => ({
-      id: doc.id,
-      docType: doc.docType,
-      fileName: doc.fileName,
-      fileSize: doc.fileSize,
-      mimeType: doc.mimeType,
-      uploadedAt: doc.uploadedAt,
+    setRegisteredStudents((prev) =>
+      prev.map((student) => (student.id === studentId ? adaptedStudent : student))
+    );
+    setDataSourceStatus((prev) => ({
+      ...prev,
+      lastSyncedAt: new Date().toISOString(),
     }));
 
-    setRegisteredStudents((prev) =>
-      prev.map((student) => {
-        if (student.id !== studentId) return student;
-        return {
-          ...student,
-          registrationData: {
-            ...student.registrationData,
-            email: basicInfo?.email !== undefined ? basicInfo.email.trim() : student.registrationData?.email || '',
-            phone: basicInfo?.phone !== undefined ? basicInfo.phone.trim() : student.registrationData?.phone || '',
-          },
-          freshersProfile: {
-            ...freshersProfile,
-            schoolId,
-            department: cleanDepartment,
-            course: freshersProfile.course?.trim() || '',
-            documents: cleanDocs,
-          },
-          studentInfo: {
-            ...student.studentInfo,
-            name: basicInfo?.fullName?.trim() || student.studentInfo.name,
-            schoolId,
-            schoolName,
-            department: cleanDepartment,
-            program: cleanProgram,
-            careerTrack: freshersProfile.careerInterest?.trim() || 'To Be Explored',
-          },
-        };
-      })
-    );
+    return { ok: true, student: adaptedStudent };
   };
 
-  const submitStudentAssessment = (studentId, semesterNumber, answersMap) => {
+  const submitStudentAssessment = async (studentId, semesterNumber, answersMap) => {
     const targetStudent = registeredStudents.find((s) => s.id === studentId);
     if (!targetStudent) {
       return { ok: false, reason: 'case-study-locked' };
@@ -823,7 +816,6 @@ export function EcosystemProvider({ children }) {
 
     const semNum = Math.max(1, Math.min(8, Number(semesterNumber) || 1));
     const academicYear = Math.ceil(semNum / 2);
-    const YEAR_LABELS = ['First Year', 'Second Year', 'Third Year', 'Fourth Year'];
     const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 
     const normalizedScores = {};
@@ -849,62 +841,21 @@ export function EcosystemProvider({ children }) {
         ? `Prioritize ${topGaps.map((g) => `${g.name} (-${g.gap} pts vs Year ${academicYear} target)`).join(' and ')} interventions.`
         : `Meets or exceeds Year ${academicYear} competency benchmarks across all seven dimensions.`;
 
-    const submittedAt = new Date().toISOString();
+    const res = await submitStudentAssessmentApi(studentId, {
+      semesterNumber: semNum,
+      scores: normalizedScores,
+      overallScore,
+      assessmentSummary: summaryText,
+      pathwayUpdate: pathwayText,
+    });
+
+    const adaptedStudent = adaptApiStudentDetail(res?.data);
+    if (!adaptedStudent) {
+      throw new Error('Failed to parse updated assessment record from backend.');
+    }
 
     setRegisteredStudents((prev) =>
-      prev.map((student) => {
-        if (student.id !== studentId) return student;
-
-        const existingSemesters = Array.isArray(student.semesters) ? student.semesters : [];
-        const existingTarget = existingSemesters.find((s) => s.semesterNumber === semNum);
-
-        const updatedSemRecord = {
-          semesterNumber: semNum,
-          academicYear,
-          yearLabel: YEAR_LABELS[academicYear - 1] || 'First Year',
-          semesterCode: `Sem ${ROMAN[semNum]}`,
-          cycleLabel:
-            semNum === 1
-              ? 'Initial Baseline / Sem I Assessment'
-              : `Submitted Sem ${ROMAN[semNum]} Evaluation`,
-          sgpa: existingTarget?.sgpa ?? null,
-          cgpa: existingTarget?.cgpa ?? null,
-          journeyStage:
-            semNum === 1
-              ? 'Baseline Competency Profile'
-              : `Year ${academicYear} Competency Evaluation`,
-          scores: normalizedScores,
-          assessmentStatus: 'Completed',
-          submittedAt,
-          assessmentSummary: summaryText,
-          completedInterventions: existingTarget?.completedInterventions || [],
-          projectsAndAchievements: existingTarget?.projectsAndAchievements || [],
-          pathwayUpdate: pathwayText,
-        };
-
-        // Preserve all other semester records untouched (never overwrite prior history)
-        const preservedOthers = existingSemesters.filter((s) => s.semesterNumber !== semNum);
-        const nextSemesters = [...preservedOthers, updatedSemRecord].sort(
-          (a, b) => a.semesterNumber - b.semesterNumber
-        );
-
-        const shouldSetBaseline =
-          semNum === 1 && !hasAssessmentScores(student.initialBaseline?.scores);
-
-        return {
-          ...student,
-          initialBaseline: shouldSetBaseline
-            ? {
-                registrationDate:
-                  student.initialBaseline?.registrationDate || submittedAt.slice(0, 10),
-                recommendedSchoolId: student.studentInfo?.schoolId || null,
-                diagnosticSummary: summaryText,
-                scores: { ...normalizedScores },
-              }
-            : student.initialBaseline,
-          semesters: nextSemesters,
-        };
-      })
+      prev.map((student) => (student.id === studentId ? adaptedStudent : student))
     );
 
     setStudentUiState((prev) => ({
@@ -926,7 +877,8 @@ export function EcosystemProvider({ children }) {
     setHasCustomConfigOverride(false);
     setCompetencyConfig(dbCompetencyConfigRef.current || DEFAULT_COMPETENCY_CONFIG);
     setStudents(CASE_STUDY_STUDENTS);
-    setRegisteredStudents([]);
+    // Preserve PostgreSQL-persisted registered students; clear only local unregistered entries
+    setRegisteredStudents((prev) => prev.filter((s) => s.dataSource === 'neon'));
     setSessionDocumentUrls((prev) => {
       if (typeof URL !== 'undefined') {
         Object.values(prev).forEach((url) => URL.revokeObjectURL(url));

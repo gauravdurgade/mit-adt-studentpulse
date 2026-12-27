@@ -51,8 +51,8 @@ function StudentDashboard() {
 
       {/* Profile Header Card + 4 KPI Cards */}
       <section className="mit-card p-5 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-mit-border">
-          <div className="flex items-start gap-3.5">
+        <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4 pb-4 border-b border-mit-border">
+          <div className="flex items-start gap-3.5 min-w-0 flex-1">
             <div className="w-12 h-12 rounded-xl bg-mit-violet-50 border border-mit-violet-100 text-mit-purple-800 flex items-center justify-center font-bold text-lg shrink-0">
               {snapshot.studentInfo.name
                 .split(' ')
@@ -99,7 +99,7 @@ function StudentDashboard() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 xl:justify-end xl:max-w-md">
             <Link
               to="/student/assessments?take=1"
               className="inline-flex items-center gap-1.5 rounded-xl bg-mit-violet-600 hover:bg-mit-purple-800 text-white text-xs font-semibold px-3.5 py-1.5 transition-colors shadow-xs"

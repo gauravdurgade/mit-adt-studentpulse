@@ -69,6 +69,8 @@ function CompetencyAssessments() {
   const [preferredInterestSchool, setPreferredInterestSchool] = useState('SOC');
   const [submittedPreview, setSubmittedPreview] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(null);
+  const [isSubmittingAssessment, setIsSubmittingAssessment] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   // Sync target semester and reset form only when switching student or re-entering take mode
   useEffect(() => {
@@ -76,6 +78,7 @@ function CompetencyAssessments() {
     setHasInteracted(takeRequested);
     setSavedFeedback(null);
     setSubmittedPreview(false);
+    setSubmitError('');
     setDiagnosticAnswers(buildDefaultAnswers(diagnosticPrompts));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeStudent?.id, takeRequested]);
@@ -122,16 +125,28 @@ function CompetencyAssessments() {
     setSavedFeedback(null);
   };
 
-  const handleSubmitOrPreview = () => {
+  const handleSubmitOrPreview = async () => {
     if (isRegisteredStudent) {
-      const result = submitStudentAssessment(
-        activeStudent.id,
-        targetSemester,
-        diagnosticAnswers
-      );
-      if (result.ok) {
-        setSavedFeedback(result);
-        setHasInteracted(false);
+      if (isSubmittingAssessment) return;
+      setSubmitError('');
+      setIsSubmittingAssessment(true);
+      try {
+        const result = await submitStudentAssessment(
+          activeStudent.id,
+          targetSemester,
+          diagnosticAnswers
+        );
+        if (result?.ok) {
+          setSavedFeedback(result);
+          setHasInteracted(false);
+        }
+      } catch (err) {
+        setSubmitError(
+          err?.message ||
+            'Unable to save competency assessment to PostgreSQL. Please try again.'
+        );
+      } finally {
+        setIsSubmittingAssessment(false);
       }
       return;
     }
@@ -431,15 +446,27 @@ function CompetencyAssessments() {
         </div>
 
         {/* Submit Action */}
+        {submitError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800"
+          >
+            {submitError}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <button
             type="button"
+            disabled={isSubmittingAssessment}
             onClick={handleSubmitOrPreview}
-            className="inline-flex items-center gap-2 rounded-xl bg-mit-violet-600 hover:bg-mit-purple-800 text-white text-sm font-semibold px-4 py-2.5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-mit-violet-600 hover:bg-mit-purple-800 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2.5 transition-colors cursor-pointer"
           >
             <Sparkles className="w-4 h-4" />
             {isRegisteredStudent
-              ? `Submit ${targetSemester === 1 ? 'Initial / Sem I' : `Sem ${ROMAN_SEM[targetSemester]}`} Assessment`
+              ? isSubmittingAssessment
+                ? 'Saving Assessment...'
+                : `Submit ${targetSemester === 1 ? 'Initial / Sem I' : `Sem ${ROMAN_SEM[targetSemester]}`} Assessment`
               : 'Generate Illustrative Baseline Preview'}
           </button>
 
