@@ -1,17 +1,137 @@
-# MIT-ADT ELEVATE — Project Status (Final Prototype Release)
+# MIT-ADT Student Pulse — Project Status
 
-## Completed Phases (Phases 1–8)
-- **Phase 1 — Foundation & Design System**: React + Vite (JSX) + Tailwind CSS v4 (`@tailwindcss/vite`), React Router, Lucide React, Recharts, official MIT-ADT logo in `public/assets/official-mit-adt-logo.png`, and brand tokens in `src/index.css`.
-- **Phase 2 — Shared Shell, Role Selection & Navigation**: Landing portal (`/`), `AppTopBar` with live role switcher, responsive `RoleSidebar` + mobile slide-over drawer, separate `StudentLayout`, `AdminLayout`, and `TnpLayout`, and persistent `DemoDataBanner`.
-- **Phase 3 — Centralized Mock Data, Competency Framework & Engine**: Six confirmed Schools (`schoolsConfig.js`), configurable mentor-pending framework (`competencyConfig.js`), four 8-semester longitudinal student datasets (`src/data/caseStudies/`), centralized platform catalog (`mockPlatformData.js`), `competencyEngine.js`, and `EcosystemContext.jsx`.
-- **Phase 4 — Student Dashboard & Interactive Journey**: Complete `/student/*` experience (`dashboard`, `assessments`, `competencies`, `pathway`, `journey`, `profile`) with student/semester switching, Recharts Radar & Progress charts, interactive activity enrollment/completion, diagnostic simulator, print-ready profile, and `Reset Demo Data`.
-- **Phase 5 — Longitudinal Case Studies**: `/case-studies` gallery and `/case-studies/:studentId` 4-Year / 8-Semester interactive historical dashboard for Aarav Sharma (`SOC`), Rohan Patil (`SOCE`), Ananya Deshmukh (`SOBT`), and Meera Kulkarni (`SOD`), strictly isolated per semester and numerically synchronized with `/student/dashboard`.
-- **Phase 6 — University Administration Dashboard**: `/admin/*` (`dashboard`, `schools`, `students`, `framework`, `assessments`, `analytics`, `faculty`) with all 6 Schools, student directory, live Competency Framework rule editor propagating through `competencyEngine.js`, assessment cycles/rubrics, institutional CSV/print reports, and demo coordinator roles.
-- **Phase 7 — Training & Placement Dashboard**: `/tnp/*` (`dashboard`, `students`, `analytics`, `training`, `opportunities`, `readiness`, `reports`) with cross-School readiness & skill-gap analytics, interactive training enrollment/completion, fictional opportunity matching, non-probability readiness breakdown, and CSV/print exports.
-- **Phase 8 — Final Integration QA & Vercel Release**: End-to-end production preview QA across desktop (`1280x800`) and mobile (`375x812`), zero console/network errors, `vercel.json` SPA rewrites, and deployment via GitHub → Vercel.
+## Project Overview
 
-## Known Prototype Limitations
-- **Frontend-Only Prototype**: No backend, database, real authentication, external APIs, or real AI models. Role switching simulates access client-side; production deployment would require university SSO and server-side RBAC.
-- **Illustrative Data & Configurable Rules**: All student profiles, scores, interventions, fictional partner organizations, and readiness percentages are illustrative demo data. Competency dimensions, weights, proficiency levels, and year targets remain configurable defaults pending mentor confirmation.
-- **School Coverage Scope**: All six confirmed Schools are configured university-wide; detailed 8-semester longitudinal student records are limited to Computing, Civil Engineering, Biotechnology, and Design (`SOES` and `SOBM` remain framework-configured without invented student statistics).
-- **Browser-Local Persistence**: Demo edits (framework configuration, student pathway activities, T&P training enrollments) persist in browser `localStorage` only and do not synchronize across devices. Fresh devices boot cleanly from bundled defaults, and `Reset Demo Data` restores the initial state.
+MIT-ADT Student Pulse is a full-stack student competency assessment and development ecosystem developed for MIT-ADT University, Pune.
+
+The platform supports student competency evaluation, skill-gap identification, personalized development pathways, institutional analytics, and training and placement readiness.
+
+**Project Status:** Working Full-Stack Academic Prototype
+
+## Completed Development Phases
+
+### Phase 1 — Foundation and Design System
+- React and Vite frontend.
+- Tailwind CSS styling.
+- Responsive application layout.
+- University branding and shared design components.
+
+### Phase 2 — Shared Shell, Roles and Navigation
+- Landing portal and role selection.
+- Student, Administrator and Training & Placement layouts.
+- Shared navigation and role-specific interfaces.
+- Responsive sidebar and navigation components.
+
+### Phase 3 — Centralized Mock Data and Competency Framework
+- Configurable competency framework.
+- Four-year longitudinal illustrative student datasets.
+- Centralized competency calculations and platform data.
+- Shared ecosystem context.
+
+### Phase 4 — Student Dashboard and Interaction Journey
+- Student dashboard and profile.
+- Competency assessments.
+- Competencies and skill-gap analysis.
+- Learning pathways.
+- Projects, achievements and professional profile.
+- Semester-wise historical views.
+
+### Phase 5 — Longitudinal Case Studies
+- Four-year student development case studies.
+- Eight-semester historical comparisons.
+- Competency progression and achievement tracking.
+- Illustrative student profiles.
+
+### Phase 6 — University Administration Dashboard
+- University overview and analytics.
+- School management.
+- Student management and record inspection.
+- Competency framework configuration.
+- Assessment management.
+- Institutional reports.
+
+### Phase 7 — Training and Placement Dashboard
+- Student readiness analytics.
+- Cross-school competency analysis.
+- Training program management.
+- Internship and career opportunity matching.
+- Placement readiness and reporting.
+
+### Phase 8 — Integration, Quality Assurance and Deployment
+- Frontend and backend integration.
+- Production deployment through Vercel and Render.
+- Responsive interface testing.
+- Application navigation and workflow validation.
+
+## Backend and PostgreSQL Integration
+
+The backend was implemented using Node.js, Express.js, Prisma ORM and PostgreSQL hosted on Neon.
+
+Completed capabilities include:
+
+- Student registration and persistence.
+- Retrieving registered student records.
+- Student profile retrieval and updates.
+- Assessment submission and retrieval.
+- School and competency data APIs.
+- Database health-check endpoint.
+- Integration of registered student records into the Student, Admin and Training & Placement portals.
+- Separation of registered students from illustrative case-study records.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | React 19, Vite |
+| Styling | Tailwind CSS 4 |
+| Routing | React Router |
+| Charts | Recharts |
+| Backend | Node.js, Express.js |
+| Database | Neon PostgreSQL |
+| ORM | Prisma 6 |
+| Deployment | Vercel and Render |
+| Version Control | Git and GitHub |
+
+## Deployment
+
+- **Frontend:** Vercel
+- **Backend:** Render
+- **Database:** Neon PostgreSQL
+- **Repository:** https://github.com/gauravdurgade/mit-adt-studentpulse
+
+## Current Implementation Status
+
+The application is deployed and its main workflows have been manually verified.
+
+Verified workflows include:
+
+- Student registration and database persistence.
+- Registered student visibility in the Administration portal.
+- Student record inspection.
+- Student portal data retrieval.
+- Training and Placement student selection.
+- Competency-based internship and opportunity matching.
+- Data persistence across page refreshes.
+
+## Known Limitations
+
+This is a working academic prototype, not a fully production-ready university information system.
+
+- Some longitudinal case-study records and competency scores are illustrative.
+- Readiness estimates and opportunity matching are demonstration calculations, not actual employment predictions.
+- Secure authentication and server-side role-based authorization remain future requirements.
+- Secure document storage and additional institutional integrations are not yet implemented.
+- Production use with sensitive student information requires additional security controls.
+
+## Future Enhancements
+
+- University Single Sign-On.
+- Secure authentication and role-based authorization.
+- Faculty and mentor approval workflows.
+- Secure student document management.
+- Advanced competency recommendations.
+- Further institutional integrations.
+
+---
+
+**MIT-ADT Student Pulse — Measuring Growth. Enabling Excellence.**
